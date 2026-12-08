@@ -12,13 +12,13 @@ terraform {
   # uncomment this block and move bootstrap's own state into the bucket it created:
   #   terraform init -migrate-state -backend-config="bucket=harbour-window-tfstate-<account-id>"
   # See infra/README.md.
-  #
-  # backend "s3" {
-  #   key          = "bootstrap/terraform.tfstate"
-  #   region       = "us-east-2"
-  #   encrypt      = true
-  #   use_lockfile = true
-  # }
+  
+  backend "s3" {
+    key          = "bootstrap/terraform.tfstate"
+    region       = "us-east-2"
+    encrypt      = true
+    use_lockfile = true
+   }
 }
 
 provider "aws" {
