@@ -1,0 +1,44 @@
+using HarbourWindow.Api;
+
+// The ECS container health check runs `dotnet HarbourWindow.Api.dll --healthcheck`:
+// the runtime image has no curl, so the app checks itself and exits 0 or 1.
+if (args.Contains(HealthCheckCommand.Flag, StringComparer.Ordinal))
+{
+    return await HealthCheckCommand.RunAsync();
+}
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+});
+
+builder.Services.AddProblemDetails();
+builder.Services.Configure<OriginVerifyOptions>(builder.Configuration.GetSection(OriginVerifyOptions.SectionName));
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseMiddleware<OriginVerifyMiddleware>();
+
+// Process up. Never opens a database connection. Not routed through API Gateway (only /v1/* is).
+app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")));
+
+var v1 = app.MapGroup("/v1");
+
+// Infrastructure spike endpoint: proves the CloudFront → API Gateway → VPC link → Cloud Map → Fargate path
+// and that the origin-verify header arrives (the middleware has already checked it by the time this runs).
+v1.MapGet("/hello", (HttpRequest request) => TypedResults.Ok(new HelloResponse(
+    Message: "Hello from Harbour Window",
+    ServerTimeUtc: DateTimeOffset.UtcNow,
+    Host: Environment.MachineName,
+    ForwardedFor: request.Headers["X-Forwarded-For"].ToString(),
+    Via: request.Headers.Via.ToString())));
+
+await app.RunAsync();
+return 0;

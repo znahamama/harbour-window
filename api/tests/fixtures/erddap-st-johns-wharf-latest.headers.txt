@@ -1,0 +1,15 @@
+HTTP/2 200 
+strict-transport-security: max-age=31536000; includeSubDomains
+x-frame-options: SAMEORIGIN
+date: Tue, 08 Dec 2026 04:00:49 GMT
+last-modified: Tue, 08 Dec 2026 04:00:49 GMT
+xdods-server: dods/3.7
+erddap-server: 2.31.1
+content-disposition: attachment;filename=SMA_st_johns_wharf_cbf5_b12a_1290.csv
+content-encoding: identity
+content-type: text/csv;charset=ISO-8859-1
+x-content-type-options: nosniff
+x-xss-protection: 1; mode=block
+access-control-allow-origin: *
+server: Apache/2.4.71 (Win64) OpenSSL/3.5.9 PHP/8.4.28
+

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\HarbourWindow.Core\HarbourWindow.Core.csproj" />
+    <ProjectReference Include="..\HarbourWindow.Infrastructure\HarbourWindow.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HarbourWindow.UnitTests" />
+    <InternalsVisibleTo Include="HarbourWindow.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

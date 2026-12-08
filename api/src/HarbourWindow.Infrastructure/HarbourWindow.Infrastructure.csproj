@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- EF Core DbContext and migrations, source adapters (ERDDAP, ECCC). Packages arrive with build-order tasks 2 and 3. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\HarbourWindow.Core\HarbourWindow.Core.csproj" />
+  </ItemGroup>
+
+</Project>

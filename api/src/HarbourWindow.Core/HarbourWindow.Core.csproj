@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pure domain: freshness, units, QC rules, window rules. No I/O and no package references. -->
+
+</Project>

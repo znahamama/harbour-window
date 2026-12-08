@@ -1,0 +1,10 @@
+{
+  "table": {
+    "columnNames": ["time", "wave_ht_sig", "wind_spd_avg", "surface_temp_avg"],
+    "columnTypes": ["String", "float", "float", "float"],
+    "columnUnits": ["UTC", "m", "m s-1", "degree_C"],
+    "rows": [
+      ["2026-12-08T03:30:01Z", 2.4, 4.8, 3.8]
+    ]
+  }
+}
