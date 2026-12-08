@@ -36,7 +36,7 @@ These eight answers change what you build first. Write them into `docs/decisions
 2. **Is the repo public?** The repo exists; make it public before 1.0 goes on applications, so reviewers can read the code.
 3. **AWS account.** Answered: created about a month ago (after July 15, 2025, so Free Tier credits rather than 12-month allowances), and it allows only **us-east-2**. Checked Dec 8: the account is on the paid plan (about US$160 of credits left), so CloudFront's flat-rate Free plan is available, and WAF and ACM calls in us-east-1 succeed, so the CloudFront-scoped pieces can live there.
 4. **Custom domain or not?** It decides the TLS certificate, whether a Route 53 zone is attached to the CloudFront plan, and the URL on your resume.
-5. **Day-one checks.** Run Dec 8; results are in the Day-one checks section. Requests 4–7 still need running against SmartAtlantic's server.
+5. **Day-one checks.** Run Dec 8, including requests 4–7 against SmartAtlantic's server; results are in the Day-one checks section and `docs/decisions/0001-data-sources.md`.
 6. **If Neon's compute budget runs out anyway, which do you accept?** Writes paused until the next billing period, or a switch to Neon Launch for about US$7 that month.
 7. **Who is the real user for operating windows?** Ask someone at the Marine Institute's SmartBay team for one real set of limits for a Holyrood operation.
 8. **Which Claude model will Phase 4 use, and what is the monthly cap?** Pin both in config.
@@ -472,7 +472,7 @@ Phase 1.0 ships 2 buoys and 2 ECCC weather stations through the `/v1` API to a d
 
 ### Week 1: two spikes
 
-1. **Data spike.** Most day-one checks ran on Dec 8 (see that section). Finish requests 1 and 4–7 against SmartAtlantic's server and ECCC, and record every response as a test fixture, including ERDDAP's empty-result response.
+1. **Data spike.** Done Dec 8: every day-one check ran, including requests 1 (both ECCC stations) and 4–7 against SmartAtlantic's server. Responses are test fixtures in `api/tests/fixtures/`, including ERDDAP's empty-result response; results are in `docs/decisions/0001-data-sources.md`.
 2. **Infrastructure spike.** Deploy a hello-world ASP.NET Core container (with its `--healthcheck` mode) through the real Terraform path: CloudFront → API Gateway → VPC link → Cloud Map → Fargate. Confirm four things: the managed cache and origin request policies available on the Free plan, that the origin custom header reaches the task, that Cloud Map registers the task only after its health check passes, and the monthly cost in the AWS Pricing Calculator. Keep the result as the Terraform skeleton.
 
 ### Tasks in build order (1.0)
@@ -732,7 +732,7 @@ Run these requests in week 1 and save every response as a test fixture.
 
 - **ECCC:** the St. John's bounding box has only two stations: **St. John's West Climate** (`CAJW`, ECCC-operated, automatic) and **St. John's International** (`CYYT`, NAV CANADA, staffed, hourly). CYYT was live: its newest observation was 03:00 UTC. Units come as `°C`, `km/h`, `hPa` and `km`, and every value has a `-qa` field (100 on every reported value; -1 where the value is null). CYYT's data carries the notice "Observational data provided by NAV CANADA. All rights reserved."
 - **ERDDAP:** CIOOS Atlantic answered with **HTTP 302 redirects** to `www.smartatlantic.ca/erddap`, so `curl -s` without `-L` printed nothing. On SmartAtlantic's own server, **Holyrood Buoy 2 is live**: newest row 2026-12-08T02:26:40Z, with `surface_temp_avg` null. The "stopped on Dec 5" dates came from the CIOOS mirror's metadata, not from the buoys.
-- **Not yet run against SmartAtlantic's server:** the St. John's buoy, the empty-result response, the cadence check and the tide station (requests 4–7 below), and the CAJW observation request.
+- **Run later on Dec 8 (about 04:00 UTC):** the CAJW observation request and requests 4–7 against SmartAtlantic's server (the St. John's buoy, the empty-result response, the cadence check and the tide station). Results are in `docs/decisions/0001-data-sources.md`, and the responses are fixtures in `api/tests/fixtures/`.
 
 ### The requests
 
