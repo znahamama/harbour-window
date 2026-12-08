@@ -62,7 +62,7 @@ Every request enters through CloudFront: static files come from S3, and `/v1/*` 
 - HTTP API has a hard **30-second integration timeout** that cannot be raised.
 - HTTP API does not proxy WebSockets.
 
-**Inside the task.** One ASP.NET Core process hosts the `/v1` endpoints, a `BackgroundService` that polls every 15 minutes, and an in-memory snapshot cache. The cache holds the latest values and the **last 31 days** of every variable at every station: about 85,000 values in Phase 1, a few MB. The worker fetches from all sources first, with no database connection open, then writes everything in one short transaction, then swaps the cache. Reads never touch Postgres; the API does not serve raw data older than 31 days. At startup the cache warms from Postgres; if Neon is unreachable, it warms straight from ERDDAP and ECCC, and the database catches up on the next successful write.
+**Inside the task.** One ASP.NET Core process hosts the `/v1` endpoints, a `BackgroundService` that polls every 15 minutes, and an in-memory snapshot cache. The cache holds the latest values and the **last 31 days** of every variable at every station: about 36,000 values in Phase 1, a few MB. The worker fetches from all sources first, with no database connection open, then writes everything in one short transaction, then swaps the cache. Reads never touch Postgres; the API does not serve raw data older than 31 days. At startup the cache warms from Postgres; if Neon is unreachable, it warms straight from ERDDAP and ECCC, and the database catches up on the next successful write.
 
 **Health.** The ECS container health check runs the app's own `--healthcheck` mode (the .NET runtime image has no curl) and means only "process up, and cache warmed at least once". Ingestion recency never feeds the health check, because an ERDDAP outage would then make ECS restart a healthy task in a loop; recency drives a CloudWatch alarm instead. `stopTimeout` is 120 seconds so a deploy never cuts a write in half. Confirm in the spike that Cloud Map only registers a task once its container health check passes.
 
@@ -198,7 +198,7 @@ Set an AWS Budget alert at $15 and $25 per month, emailed to you, on day one.
 
 ## Data model
 
-Store observations in one narrow ("long") table keyed by station, variable and time, with small lookup tables around it. Phase 1 data grows by about 1 million rows and roughly 115 MB a year, which fits Neon's 1 GB free storage for years without partitioning.
+Store observations in one narrow ("long") table keyed by station, variable and time, with small lookup tables around it. Phase 1 data grows by about 420,000 rows and roughly 48 MB a year, which fits Neon's 1 GB free storage for years without partitioning.
 
 **Why long, not wide.** A wide table (one row per station per timestamp, one column per variable) would be about 10 times smaller. But the sources have different variable sets, Phase 2 puts a QC flag on every single value, and adding a variable should be an insert, not a migration. The cost is more rows and a bigger index, which this data volume absorbs easily. Expect this question in interviews.
 
@@ -228,7 +228,7 @@ create table stations (
   longitude           double precision not null,
   time_zone           text not null default 'America/St_Johns',
   expected_interval   interval not null,       -- set from the day-one cadence check
-  stale_after         interval not null,       -- buoys: '60 minutes' (matches ERDDAP testOutOfDate)
+  stale_after         interval not null,       -- St. John's buoy (30 min): '60 minutes'; hourly stations (Holyrood Buoy 2, ECCC): '2 hours'
   offline_after       interval not null default '3 days',
   is_active           boolean not null default true,
   last_observation_at timestamptz,             -- max of ACCEPTED rows only
@@ -301,12 +301,12 @@ The `where` clause means re-ingesting identical data writes nothing, so overlap 
 
 | Station | Cadence | Variables kept | Rows per year |
 | --- | --- | --- | --- |
-| Holyrood Buoy 2 | 10 min (assumed; confirm on day one) | 12 | 630,720 |
+| Holyrood Buoy 2 | 1 hour (confirmed on Dec 8, every reading at :26:40) | 12 | 105,120 |
 | St. John's Buoy | 30 min (documented in its ERDDAP maintenance history since Aug 10, 2020) | 12 | 210,240 |
 | 2 ECCC stations in St. John's | 1 hour each (assumed; confirm on day one) | 6 each | 105,120 |
-| **Phase 1 total** |  |  | **≈ 946,080** |
+| **Phase 1 total** |  |  | **≈ 420,480** |
 
-At about 115 bytes per row (heap row plus primary-key index entry), that is **≈ 115 MB a year**. Buoys that are out of the water for winter add nothing, so the real number will be lower. The 31-day in-memory window holds about 85,000 values.
+At about 115 bytes per row (heap row plus primary-key index entry), that is **≈ 48 MB a year**. Buoys that are out of the water for winter add nothing, so the real number will be lower. The 31-day in-memory window holds about 36,000 values.
 
 The 12 buoy variables kept are: average and maximum wind speed, wind direction, air temperature, air pressure, sea surface temperature, significant and maximum wave height, maximum wave period, wave direction, and surface current speed and direction. The buoys publish 20 current-profile bins; keep only the surface bin until a feature needs the rest.
 
@@ -338,7 +338,7 @@ Every station carries the same object. It separates "how old is the newest readi
 
 | `status` | Rule | UI treatment |
 | --- | --- | --- |
-| `live` | age of newest accepted reading ≤ `stale_after` (60 min for buoys, 2 h for hourly land stations) | green badge, value shown normally |
+| `live` | age of newest accepted reading ≤ `stale_after` (60 min for the 30-minute St. John's buoy; 2 h for hourly stations: Holyrood Buoy 2 and the land stations) | green badge, value shown normally |
 | `stale` | older than `stale_after`, newer than `offline_after` (3 days) | amber badge, "Last reading 2 days ago", values greyed |
 | `offline` | older than `offline_after` | grey badge, banner: "No data since Dec 5. The buoy may be out of the water." Values hidden from cards; charts still show history. |
 | `unknown` | never observed | grey badge, "No data yet" |
@@ -364,7 +364,7 @@ Every station carries the same object. It separates "how old is the newest readi
         "status": "stale",
         "lastObservationAt": "2026-12-05T20:26:40Z",
         "ageSeconds": 176000,
-        "staleAfterSeconds": 3600,
+        "staleAfterSeconds": 7200,
         "lastPollAt": "2026-12-07T21:30:00Z",
         "lastPollStatus": "no_new_data"
       }
@@ -383,12 +383,12 @@ Every station carries the same object. It separates "how old is the newest readi
   "latitude": 47.4618,
   "longitude": -53.1081,
   "timeZone": "America/St_Johns",
-  "expectedIntervalSeconds": 600,
+  "expectedIntervalSeconds": 3600,
   "variables": [
     { "code": "wave_height_significant", "name": "Significant wave height", "unit": "m" },
     { "code": "wind_speed_avg", "name": "Wind speed (average)", "unit": "m/s" }
   ],
-  "freshness": { "status": "stale", "lastObservationAt": "2026-12-05T20:26:40Z", "ageSeconds": 176000, "staleAfterSeconds": 3600, "lastPollAt": "2026-12-07T21:30:00Z", "lastPollStatus": "no_new_data" }
+  "freshness": { "status": "stale", "lastObservationAt": "2026-12-05T20:26:40Z", "ageSeconds": 176000, "staleAfterSeconds": 7200, "lastPollAt": "2026-12-07T21:30:00Z", "lastPollStatus": "no_new_data" }
 }
 ```
 
@@ -402,7 +402,7 @@ Every station carries the same object. It separates "how old is the newest readi
     "licence": "CC BY 4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
-  "freshness": { "status": "stale", "lastObservationAt": "2026-12-05T20:26:40Z", "ageSeconds": 176000, "staleAfterSeconds": 3600, "lastPollAt": "2026-12-07T21:30:00Z", "lastPollStatus": "no_new_data" },
+  "freshness": { "status": "stale", "lastObservationAt": "2026-12-05T20:26:40Z", "ageSeconds": 176000, "staleAfterSeconds": 7200, "lastPollAt": "2026-12-07T21:30:00Z", "lastPollStatus": "no_new_data" },
   "values": [
     { "variable": "wave_height_significant", "unit": "m",    "value": 1.12, "observedAt": "2026-12-05T20:26:40Z" },
     { "variable": "wind_speed_avg",          "unit": "m/s",  "value": 9.4,  "observedAt": "2026-12-05T20:26:40Z" },
@@ -418,7 +418,7 @@ Every station carries the same object. It separates "how old is the newest readi
 | `variable` | yes | a code the station reports, else `400` |
 | `from` | no | RFC 3339, whole UTC hour, not earlier than now − 31 days; default `to − 7 days` |
 | `to` | no | RFC 3339, whole UTC hour, after `from`; default now |
-| `limit` | no | 1–5000; default 2000 (7 days at 10-minute cadence is 1,008 points) |
+| `limit` | no | 1–5000; default 2000 (7 days at the fastest cadence, 30 minutes, is 336 points) |
 | `cursor` | no | opaque value from the previous page's `nextCursor` |
 
 ```json
@@ -771,7 +771,7 @@ The ERDDAP requests use `.json` so the fixtures include `columnUnits`. Always ca
 | 3: CIOOS redirect | `302` to `www.smartatlantic.ca` | If CIOOS starts serving data itself again, it becomes the Phase 2 fallback server. |
 | 4: St. John's buoy | newest `time` within 60 minutes | Its ERDDAP maintenance history records winter removals for ice (lifted Feb 2019; recovered Mar 2022 ahead of pack ice), so a long winter gap is normal: backfill 30 days and let it show `stale` or `offline`. |
 | 5: empty result | (expected: no rows) | Note the HTTP status and body exactly. If it is ERDDAP's usual 404 with "Your query produced no matching results", the adapter maps exactly that to `no_new_data`. Save it as the fixture for that test. |
-| 6: cadence | timestamps at a regular step | Set `expected_interval` to the observed step and recompute the row estimate. Holyrood's step is assumed to be 10 minutes until this check. |
+| 6: cadence | timestamps at a regular step | Set `expected_interval` to the observed step and recompute the row estimate. Checked Dec 8: Holyrood's step is 1 hour, so `expected_interval` is 1 hour and `stale_after` 2 hours. |
 | 7: water level | (expected stale) | Confirms that there is no live water level in this project. |
 
 Record the results in `docs/decisions/0001-data-sources.md` with the date, so the README can say exactly what was live when you started.

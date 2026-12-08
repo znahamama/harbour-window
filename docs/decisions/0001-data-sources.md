@@ -71,13 +71,27 @@ The adapter maps an HTTP 404 whose body contains `Your query produced no matchin
 - **Nulls are literal JSON `null`** in ECCC (for example `max_wnd_gst_spd_10m_pst10mts`, `vert_vis`, `snw_dpth` at CYYT); they are rejected rows, as the plan says.
 - **ERDDAP's `time` is a String variable** at the source (per the request 5 error). `time>=...` constraints and `orderByMax("time")` still work.
 
-## Differences from the plan (need a decision)
+## Cadence and freshness (approved Dec 8)
 
-1. **Holyrood Buoy 2 reports hourly, not every 10 minutes.** Over the last 3 days every row is at :26:40. Consequences:
-   - `expected_interval` for Holyrood is 60 minutes (the API example `expectedIntervalSeconds: 600` becomes 3600).
-   - Rows per year: Holyrood 12 × 8,760 = 105,120 (not 630,720), so the Phase 1 total is about **420,480 rows, roughly 48 MB a year** (not 946,080 and 115 MB). The 31-day in-memory window holds about 38,000 values, not 85,000.
-   - The `limit` default of 2000 was sized for 10-minute data; it still covers 7 days at every cadence seen.
-2. **`stale_after` of 60 minutes is too tight for an hourly buoy.** A reading stamped :26:40 was already 34 minutes old when fetched, and the next one only appears after the following :26:40. With a 15-minute poll, Holyrood's newest reading would pass 60 minutes old every hour and the badge would flip `live → stale → live`. Suggest `stale_after` = 2 hours for Holyrood (the same rule as hourly land stations) and keep 60 minutes for the 30-minute St. John's buoy, or set every station's `stale_after` to twice its `expected_interval`.
+Holyrood Buoy 2 reports **hourly, not every 10 minutes** as the plan first assumed: over the last 3 days every row is at :26:40. A 60-minute `stale_after` would have flipped its badge `live → stale → live` every hour, because a reading is already about 34 minutes old when it is fetched and the next one only appears after the following :26:40.
+
+| Station | `expected_interval` | `stale_after` |
+| --- | --- | --- |
+| Holyrood Buoy 2 | 1 hour | 2 hours |
+| St. John's Buoy | 30 minutes | 60 minutes (unchanged) |
+| St. John's West Climate (CAJW) | 1 hour | 2 hours |
+| St. John's International (CYYT) | 1 hour | 2 hours |
+
+Consequences, already applied to `docs/plan.md`:
+
+- Rows per year: Holyrood 12 × 8,760 = 105,120 (not 630,720), so the Phase 1 total is **≈ 420,480 rows, about 48 MB a year** (not 946,080 and 115 MB).
+- The 31-day in-memory window holds about 36,000 values (not 85,000).
+- The API example's `expectedIntervalSeconds` for Holyrood is 3600 and its `staleAfterSeconds` 7200.
+- The `/observations` `limit` default of 2000 stays; 7 days at the fastest cadence (30 minutes) is 336 points.
+
+## ECCC duplicate timestamps (decided Dec 8)
+
+CYYT sends extra (special) reports between the hourly ones, and corrected reports that repeat an earlier report's timestamp (`cor-value` `CCA`, id `...-COR1-swob.xml`). The ECCC adapter therefore keeps **one row per (station, variable, observed time), taking the latest correction** (highest `processed_date_tm`) before the upsert. Without this, a batch could hold the same key twice, and Postgres rejects an `insert ... on conflict do update` that touches one row twice in a single statement. Special reports at off-hour times are kept as ordinary observations.
 
 The St. John's buoy's 30-minute cadence was not re-measured (request 4 returns only the newest row); its newest timestamp, 03:30:01, fits the documented cadence.
 
