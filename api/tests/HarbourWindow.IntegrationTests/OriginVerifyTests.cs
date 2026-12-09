@@ -13,6 +13,7 @@ public sealed class OriginVerifyTests : IDisposable
         {
             builder.UseEnvironment("Production");
             builder.UseSetting("OriginVerify:Secret", Secret);
+            builder.UseSetting("Ingestion:Enabled", "false");
         });
 
     public void Dispose() => _factory.Dispose();
@@ -63,7 +64,7 @@ public sealed class OriginVerifyTests : IDisposable
     public async Task V1_fails_closed_outside_development_when_no_secret_is_configured()
     {
         using var factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+            .WithWebHostBuilder(builder => builder.UseEnvironment("Production").UseSetting("Ingestion:Enabled", "false"));
         using var client = factory.CreateClient();
         using var response = await client.GetAsync(new Uri("/v1/hello", UriKind.Relative), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);

@@ -233,23 +233,5 @@ public sealed class StationCacheTests
 /// <summary>The seeded stations as <see cref="StationCatalog"/> would load them, without a database.</summary>
 internal static class Catalog
 {
-    public static IReadOnlyList<CatalogStation> All()
-    {
-        var sources = SeedData.Sources.ToDictionary(s => s.Id);
-        var variables = SeedData.Variables.ToDictionary(v => v.Id);
-        return SeedData.Stations.Select(s =>
-        {
-            var source = sources[s.SourceId];
-            return new CatalogStation(
-                s.Id, s.Code, s.ExternalId, s.Name, s.Kind, s.Latitude, s.Longitude, s.TimeZone,
-                s.ExpectedInterval, s.StaleAfter, s.OfflineAfter,
-                source.Code, source.LicenceName, source.LicenceUrl, s.Attribution ?? source.Attribution,
-                StationCatalog.NoticeFor(s.Code), null,
-                SeedData.StationVariables.Where(m => m.StationId == s.Id).OrderBy(m => m.VariableId).Select(m =>
-                {
-                    var v = variables[m.VariableId];
-                    return new CatalogVariable(v.Id, v.Code, v.Name, v.Unit, m.SourceField, m.SourceUnit, m.DirectionConvention);
-                }).ToList());
-        }).ToList();
-    }
+    public static IReadOnlyList<CatalogStation> All() => StationCatalog.FromSeed(new StationOptions());
 }

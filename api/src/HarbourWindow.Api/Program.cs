@@ -1,5 +1,5 @@
 using HarbourWindow.Api;
-using HarbourWindow.Api.Cache;
+using HarbourWindow.Api.Ingestion;
 using HarbourWindow.Infrastructure.Persistence;
 using HarbourWindow.Infrastructure.Sources;
 
@@ -31,8 +31,8 @@ builder.Services.AddHarbourWindowDatabase();
 // them makes no request; the ingestion worker (task 6) calls them.
 builder.Services.AddObservationSources(builder.Configuration);
 
-// The in-memory read path: every /v1 read is served from this snapshot, never from Postgres.
-builder.Services.AddSingleton<StationCache>();
+// The in-memory read path (every /v1 read is served from the cache, never from Postgres) and the worker that fills it.
+builder.Services.AddIngestion();
 
 var app = builder.Build();
 

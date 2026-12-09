@@ -497,7 +497,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
    - Every tick, and every station within it, sits in its own try/catch. Since .NET 6 an unhandled exception in a `BackgroundService` stops the whole host, API included.
    - Fetch from all sources first, with no database connection open, and swap the cache with the new data.
    - Then open one transaction on the direct endpoint: `pg_try_advisory_xact_lock` (skip the write if another task holds it), upsert every station, update `stations.last_*`, write `ingestion_runs`, commit. The lock lives exactly as long as the transaction.
-   - A failed write is logged and retried next cycle; the overlap window catches it up.
+   - A failed write is logged and retried next cycle. Data not yet written stays in an in-memory pending buffer until a write commits, so an outage longer than the overlap window leaves no gap ([ADR 0007](decisions/0007-ingestion-pending-buffer.md)).
    - **Startup:** warm the cache from Postgres; if Neon is unreachable, warm it straight from the sources. Backfill 30 days only for stations whose `last_observation_at` is null.
 7. **Endpoints.** The six `/v1` endpoints from the contract: validation, problem details, the signed cursor, origin-verify middleware, cache headers, `source` objects and the `Link` header, OpenAPI with the notice, Scalar at `/docs`, `/health`, and JSON console logging with trace ids.
 8. **Container.** Multi-stage Dockerfile for `linux/arm64`, non-root user, port 8080, and a `--healthcheck` mode that exits 0 only when the process is up and the cache has warmed once.

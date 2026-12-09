@@ -1,0 +1,139 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using HarbourWindow.Api.Cache;
+using HarbourWindow.Api.Ingestion;
+using HarbourWindow.Infrastructure.Persistence;
+using HarbourWindow.Infrastructure.Sources;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace HarbourWindow.IntegrationTests.Ingestion;
+
+/// <summary>
+/// A source that answers every station with one value per mapped field at each of <see cref="Times"/>
+/// (in the source's own unit), unless <see cref="Handler"/> says otherwise. Records every call.
+/// </summary>
+internal sealed class FakeSource(string sourceCode) : IObservationSource
+{
+    public string SourceCode => sourceCode;
+
+    public IReadOnlyList<DateTimeOffset> Times { get; set; } = [];
+
+    public Func<StationDescriptor, DateTimeOffset, SourceFetchResult?>? Handler { get; set; }
+
+    public ConcurrentQueue<(string Station, DateTimeOffset Since)> Calls { get; } = new();
+
+    public Task<SourceFetchResult> FetchSinceAsync(StationDescriptor station, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        Calls.Enqueue((station.Code, since));
+        if (Handler?.Invoke(station, since) is { } handled)
+        {
+            return Task.FromResult(handled);
+        }
+
+        var observations = Times
+            .Where(t => t >= since)
+            .SelectMany(t => station.Fields.Select(f => new SourceObservation(f.VariableId, t, Value(t))))
+            .ToList();
+        return Task.FromResult(observations.Count == 0 ? SourceFetchResult.NoNewData() : SourceFetchResult.Ok(observations, 0));
+    }
+
+    /// <summary>A value that differs per hour and is valid for every variable (directions, humidity).</summary>
+    public static double Value(DateTimeOffset t) => t.Hour + 1;
+}
+
+/// <summary>Builds the ingestion services exactly as <c>Program.cs</c> does, with fake sources.</summary>
+internal sealed class IngestionHarness : IAsyncDisposable
+{
+    private IngestionHarness(ServiceProvider provider, FakeSource erddap, FakeSource eccc)
+    {
+        Provider = provider;
+        Erddap = erddap;
+        Eccc = eccc;
+    }
+
+    public ServiceProvider Provider { get; }
+
+    public FakeSource Erddap { get; }
+
+    public FakeSource Eccc { get; }
+
+    public IngestionEngine Engine => Provider.GetRequiredService<IngestionEngine>();
+
+    public StationCache Cache => Provider.GetRequiredService<StationCache>();
+
+    /// <summary>The top of the current hour: the newest time the fakes report by default.</summary>
+    public static DateTimeOffset ThisHour
+    {
+        get
+        {
+            var now = DateTimeOffset.UtcNow;
+            return new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+        }
+    }
+
+    public static IngestionHarness Create(string connectionString, params IReadOnlyList<DateTimeOffset> times)
+    {
+        var erddap = new FakeSource("smartatlantic-erddap") { Times = times };
+        var eccc = new FakeSource("eccc-swob") { Times = times };
+        var services = new ServiceCollection();
+        Configure(services, Settings(connectionString), s =>
+        {
+            s.AddSingleton<IObservationSource>(erddap);
+            s.AddSingleton<IObservationSource>(eccc);
+        });
+        return new IngestionHarness(services.BuildServiceProvider(), erddap, eccc);
+    }
+
+    /// <summary>A full generic host, hosted worker included, as the container runs it.</summary>
+    public static IHost CreateHost(string connectionString, TimeSpan tickInterval, FakeSource erddap, FakeSource eccc)
+        => CreateHost(connectionString, tickInterval, services =>
+        {
+            services.AddSingleton<IObservationSource>(erddap);
+            services.AddSingleton<IObservationSource>(eccc);
+        });
+
+    /// <summary>A full generic host whose sources are registered by <paramref name="addSources"/>.</summary>
+    public static IHost CreateHost(string connectionString, TimeSpan tickInterval, Action<IServiceCollection> addSources)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        var settings = Settings(connectionString);
+        settings["Ingestion:TickInterval"] = tickInterval.ToString("c", System.Globalization.CultureInfo.InvariantCulture);
+        Configure(builder.Services, settings, addSources);
+        builder.Configuration.AddInMemoryCollection(settings);
+        return builder.Build();
+    }
+
+    public static IReadOnlyList<DateTimeOffset> Hours(params int[] hoursAgo)
+        => [.. hoursAgo.Select(h => ThisHour.AddHours(-h))];
+
+    /// <summary>A loopback port nothing listens on.</summary>
+    public static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    public ValueTask DisposeAsync() => Provider.DisposeAsync();
+
+    private static Dictionary<string, string?> Settings(string connectionString) => new()
+    {
+        [$"ConnectionStrings:{HarbourWindowDatabase.ConnectionStringName}"] = connectionString,
+        // Short enough that a dead database fails the test step in seconds, not minutes.
+        ["Ingestion:StartupDatabaseTimeout"] = "00:00:05",
+        ["Ingestion:WriteTimeout"] = "00:00:05",
+    };
+
+    private static void Configure(IServiceCollection services, Dictionary<string, string?> settings, Action<IServiceCollection> addSources)
+    {
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+        services.AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
+        services.AddHarbourWindowDatabase();
+        addSources(services);
+        services.AddIngestion();
+    }
+}

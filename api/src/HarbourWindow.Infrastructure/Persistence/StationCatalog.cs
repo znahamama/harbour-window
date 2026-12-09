@@ -108,6 +108,41 @@ public static class StationCatalog
             .ToList();
     }
 
+    /// <summary>
+    /// The same stations built from the compiled seed data (what the migrations insert), for a cold start
+    /// when the database is unreachable. <c>LastObservationAt</c> is unknown, so every station backfills.
+    /// </summary>
+    public static IReadOnlyList<CatalogStation> FromSeed(StationOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var sources = SeedData.Sources.ToDictionary(s => s.Id);
+        var variables = SeedData.Variables.ToDictionary(v => v.Id);
+        return SeedData.Stations
+            .Where(s => s.IsActive && IsIncluded(s.Code, options))
+            .OrderBy(s => s.Id)
+            .Select(s =>
+            {
+                var source = sources[s.SourceId];
+                return new CatalogStation(
+                    s.Id, s.Code, s.ExternalId, s.Name, s.Kind, s.Latitude, s.Longitude, s.TimeZone,
+                    s.ExpectedInterval, s.StaleAfter, s.OfflineAfter,
+                    source.Code, source.LicenceName, source.LicenceUrl,
+                    s.Attribution ?? source.Attribution,
+                    NoticeFor(s.Code),
+                    null,
+                    SeedData.StationVariables
+                        .Where(m => m.StationId == s.Id)
+                        .OrderBy(m => m.VariableId)
+                        .Select(m =>
+                        {
+                            var v = variables[m.VariableId];
+                            return new CatalogVariable(v.Id, v.Code, v.Name, v.Unit, m.SourceField, m.SourceUnit, m.DirectionConvention);
+                        })
+                        .ToList());
+            })
+            .ToList();
+    }
+
     public static bool IsIncluded(string stationCode, StationOptions options)
         => options.IncludeNavCanadaStations || !NavCanada.StationCodes.Contains(stationCode);
 
