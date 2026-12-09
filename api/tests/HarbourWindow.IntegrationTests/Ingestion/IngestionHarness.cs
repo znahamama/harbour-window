@@ -45,15 +45,43 @@ internal sealed class FakeSource(string sourceCode) : IObservationSource
     public static double Value(DateTimeOffset t) => t.Hour + 1;
 }
 
+/// <summary>Records the event ids the ingestion engine logs, so tests can assert on the alarm's log line.</summary>
+internal sealed class CapturedEvents : ILoggerProvider
+{
+    public ConcurrentQueue<EventId> Events { get; } = new();
+
+    public ILogger CreateLogger(string categoryName)
+        => categoryName == typeof(IngestionEngine).FullName ? new Recorder(Events) : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
+    public void Dispose()
+    {
+    }
+
+    public int Count(int eventId) => Events.Count(e => e.Id == eventId);
+
+    private sealed class Recorder(ConcurrentQueue<EventId> events) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => events.Enqueue(eventId);
+    }
+}
+
 /// <summary>Builds the ingestion services exactly as <c>Program.cs</c> does, with fake sources.</summary>
 internal sealed class IngestionHarness : IAsyncDisposable
 {
-    private IngestionHarness(ServiceProvider provider, FakeSource erddap, FakeSource eccc)
+    private IngestionHarness(ServiceProvider provider, FakeSource erddap, FakeSource eccc, CapturedEvents logs)
     {
         Provider = provider;
         Erddap = erddap;
         Eccc = eccc;
+        Logs = logs;
     }
+
+    public CapturedEvents Logs { get; }
 
     public ServiceProvider Provider { get; }
 
@@ -79,13 +107,15 @@ internal sealed class IngestionHarness : IAsyncDisposable
     {
         var erddap = new FakeSource("smartatlantic-erddap") { Times = times };
         var eccc = new FakeSource("eccc-swob") { Times = times };
+        var logs = new CapturedEvents();
         var services = new ServiceCollection();
         Configure(services, Settings(connectionString), s =>
         {
             s.AddSingleton<IObservationSource>(erddap);
             s.AddSingleton<IObservationSource>(eccc);
         });
-        return new IngestionHarness(services.BuildServiceProvider(), erddap, eccc);
+        services.AddLogging(logging => logging.AddProvider(logs).AddFilter<CapturedEvents>(typeof(IngestionEngine).FullName, LogLevel.Information));
+        return new IngestionHarness(services.BuildServiceProvider(), erddap, eccc, logs);
     }
 
     /// <summary>A full generic host, hosted worker included, as the container runs it.</summary>

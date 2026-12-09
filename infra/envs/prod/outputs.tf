@@ -34,3 +34,11 @@ output "api_log_group" {
 output "site_bucket" {
   value = module.static_site.site_bucket
 }
+
+output "alarm_topic_arn" {
+  value = module.observability.alarm_topic_arn
+}
+
+output "alarm_names" {
+  value = module.observability.alarm_names
+}

@@ -17,3 +17,9 @@ variable "ssm_parameter_names" {
     error_message = "Harbour Window parameters must live under /harbour-window/."
   }
 }
+
+variable "alarm_email" {
+  description = "Alarm email address: the same one the budgets notify. Pass it as TF_VAR_alarm_email; never commit it."
+  type        = string
+  sensitive   = true
+}

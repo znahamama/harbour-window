@@ -263,6 +263,41 @@ public sealed class IngestionEngineTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Ingestion_succeeded_is_logged_only_when_a_source_answered_and_the_write_committed()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync(Ct);
+        await using var harness = Create(cs, Hours(1, 0));
+        await harness.Engine.WarmAsync(Ct);
+        const int succeeded = IngestionEngine.IngestionSucceededEventId;
+
+        // Every source answers and the write commits.
+        await harness.Engine.RunTickAsync(Ct);
+        Assert.Equal(1, harness.Logs.Count(succeeded));
+
+        // Nothing new, but the sources answered and the polls were written: still a success.
+        harness.Erddap.Handler = harness.Eccc.Handler = (_, _) => SourceFetchResult.NoNewData();
+        await harness.Engine.RunTickAsync(Ct);
+        Assert.Equal(2, harness.Logs.Count(succeeded));
+
+        // Every source fails: the write commits the failed polls, but nothing was ingested.
+        harness.Erddap.Handler = harness.Eccc.Handler = (_, _) => SourceFetchResult.SourceError("down");
+        Assert.Equal(WriteResult.Written, (await harness.Engine.RunTickAsync(Ct)).Write);
+        Assert.Equal(2, harness.Logs.Count(succeeded));
+
+        // The sources answer, but the database is gone: nothing is persisted.
+        harness.Erddap.Handler = harness.Eccc.Handler = null;
+        await using (var admin = new NpgsqlConnection(cs))
+        {
+            await admin.OpenAsync(Ct);
+            await using var rename = new NpgsqlCommand("ALTER TABLE observations RENAME TO observations_gone", admin);
+            await rename.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Equal(WriteResult.Failed, (await harness.Engine.RunTickAsync(Ct)).Write);
+        Assert.Equal(2, harness.Logs.Count(succeeded));
+    }
+
+    [Fact]
     public async Task A_tick_that_fails_as_a_whole_does_not_stop_the_worker()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync(Ct);

@@ -44,7 +44,7 @@ public sealed record TickReport(IReadOnlyList<StationOutcome> Stations, WriteRes
 /// buffer and go out with the next successful write, so an outage of any length loses nothing that is still
 /// inside the 31-day window. Ticks never overlap: a gate serialises warm-up and ticks.
 /// </summary>
-public sealed class IngestionEngine(
+public sealed partial class IngestionEngine(
     IServiceScopeFactory scopes,
     StationCache cache,
     IOptions<IngestionOptions> ingestionOptions,
@@ -135,6 +135,15 @@ public sealed class IngestionEngine(
                 "Ingestion tick: {Statuses}; write {Write}",
                 string.Join(", ", outcomes.Select(o => $"{o.StationCode}={o.Status}({o.Accepted.Count})")),
                 write);
+
+            // The "no successful ingestion in 60 minutes" alarm counts these (infra/modules/observability):
+            // at least one source answered, and what it sent is in the database.
+            var answered = outcomes.Count(o => o.Status is PollStatuses.Ok or PollStatuses.NoNewData);
+            if (write == WriteResult.Written && answered > 0)
+            {
+                LogIngestionSucceeded(logger, answered, outcomes.Count);
+            }
+
             return new TickReport(outcomes, write);
         }
         finally
@@ -447,4 +456,17 @@ public sealed class IngestionEngine(
     }
 
     private sealed record LatestRow(int StationId, short VariableId, DateTimeOffset ObservedAt, double Value);
+
+    /// <summary>
+    /// EventId of the "ingestion succeeded" log line. CloudWatch matches <c>$.EventId = 2001</c> in the JSON logs
+    /// to count successful ticks; change it only together with infra/modules/observability.
+    /// </summary>
+    public const int IngestionSucceededEventId = 2001;
+
+    [LoggerMessage(
+        EventId = IngestionSucceededEventId,
+        EventName = "IngestionSucceeded",
+        Level = LogLevel.Information,
+        Message = "Ingestion succeeded: {Answered} of {Stations} stations answered and the write committed")]
+    private static partial void LogIngestionSucceeded(ILogger logger, int answered, int stations);
 }

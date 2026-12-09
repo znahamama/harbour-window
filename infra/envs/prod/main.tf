@@ -59,3 +59,13 @@ module "static_site" {
   name            = local.name
   api_domain_name = module.http_api.api_domain_name
 }
+
+module "observability" {
+  source = "../../modules/observability"
+
+  name               = local.name
+  alarm_email        = var.alarm_email
+  api_log_group_name = module.ecs_service.log_group_name
+  cluster_name       = module.ecs_service.cluster_name
+  service_name       = module.ecs_service.service_name
+}
