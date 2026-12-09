@@ -8,6 +8,9 @@ const apiOrigin = process.env.HW_API_ORIGIN ?? 'https://d1uc3bnsk2jxgl.cloudfron
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // The station page's lazy chunk is mostly ECharts (~540 kB, 184 kB gzipped); the overview chunk is
+  // ~385 kB. Warn only above that, so a real regression still shows.
+  build: { chunkSizeWarningLimit: 600 },
   server: {
     proxy: {
       '/v1': { target: apiOrigin, changeOrigin: true },

@@ -14,10 +14,37 @@ modules/
   http_api/      HTTP API, VPC link, Cloud Map integration, ANY /v1/{proxy+} and GET /docs, /docs/{proxy+},
                  /openapi/{proxy+}, stage throttling
   static_site/   S3 site bucket, CloudFront pay-as-you-go (site, /v1/*, and /docs, /docs/*, /openapi/* to
-                 the API), custom harbour-window-api cache policy
+                 the API), custom harbour-window-api cache policy, SPA-routing CloudFront Function
+                 (functions/spa-routing.js) on the default behaviour
 scripts/
   sync-origin-verify.sh   copies the origin-verify secret from SSM into CloudFront
+  deploy-web.sh           lint, test and build web/, upload to the site bucket, invalidate /index.html
 ```
+
+## Deploying the web app
+
+```bash
+cd infra/envs/prod
+../../scripts/deploy-web.sh "$(terraform output -raw site_bucket)" "$(terraform output -raw distribution_id)"
+```
+
+Hashed files under `assets/` get `Cache-Control: public, max-age=31536000, immutable`, `index.html`
+gets `no-cache`, and other public files (`favicon.svg`) a day. Old hashed assets are kept so tabs
+opened before a deploy can still load their lazy chunks. Only `/index.html` is invalidated.
+
+**SPA routing.** The default behaviour runs a CloudFront Function on viewer requests: a path whose
+last segment has no dot (`/`, `/stations/holyrood-buoy-2`) is served `/index.html`, and the app
+routes in the browser. It is attached to the default behaviour only, so `/v1/*`, `/docs` and
+`/openapi/*` never run it and API 404s stay `application/problem+json`. A distribution-wide
+custom error response would have turned those into `index.html` too.
+
+Checks after a deploy:
+
+- `curl -sI "$(terraform output -raw site_url)/stations/holyrood-buoy-2"` is `200`, `text/html`,
+  `cache-control: no-cache`.
+- `curl -sI "$(terraform output -raw site_url)/v1/stations/nowhere"` is still `404`,
+  `application/problem+json`.
+- An `assets/*.js` file shows `cache-control: public, max-age=31536000, immutable`.
 
 Request path: CloudFront → API Gateway HTTP API → VPC link → Cloud Map (SRV) → Fargate task.
 

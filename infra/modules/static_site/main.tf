@@ -135,6 +135,15 @@ data "aws_cloudfront_origin_request_policy" "api" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
+# Serves index.html for app routes, so a direct visit to /stations/holyrood-buoy-2 works.
+resource "aws_cloudfront_function" "spa_routing" {
+  name    = "${var.name}-spa-routing"
+  runtime = "cloudfront-js-2.0"
+  comment = "Harbour Window: extensionless paths on the site bucket serve /index.html"
+  publish = true
+  code    = file("${path.module}/functions/spa-routing.js")
+}
+
 resource "aws_cloudfront_distribution" "this" {
   enabled             = true
   comment             = "Harbour Window: site and /v1 API"
@@ -176,6 +185,11 @@ resource "aws_cloudfront_distribution" "this" {
     cached_methods         = ["GET", "HEAD"]
     cache_policy_id        = data.aws_cloudfront_cache_policy.site.id
     compress               = true
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.spa_routing.arn
+    }
   }
 
   ordered_cache_behavior {
