@@ -22,7 +22,7 @@ public static class HarbourWindowDatabase
 
     /// <summary>
     /// Applies the worker's settings to a raw connection string: Neon's direct endpoint only,
-    /// <c>Connection Idle Lifetime=60</c>, and full TLS verification for Neon hosts unless the
+    /// <c>Connection Idle Lifetime=60</c>, no GSS encryption probing, and full TLS verification for Neon hosts unless the
     /// string already requires TLS. Exception messages never include the string.
     /// </summary>
     public static string BuildConnectionString(string raw)
@@ -57,6 +57,10 @@ public static class HarbourWindowDatabase
         }
 
         builder.ConnectionIdleLifetime = ConnectionIdleLifetimeSeconds;
+
+        // Npgsql 10 tries GSSAPI session encryption by default, which logs a libgssapi_krb5 load error
+        // on images without Kerberos. Neither Neon nor local Postgres uses Kerberos.
+        builder.GssEncryptionMode = GssEncryptionMode.Disable;
 
         // Npgsql's default is Prefer, which would accept an unencrypted connection. Neon always
         // speaks TLS with a publicly trusted certificate, so verify it; Require/VerifyCA/VerifyFull stay as given.

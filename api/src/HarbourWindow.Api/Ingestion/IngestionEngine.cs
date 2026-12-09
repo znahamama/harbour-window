@@ -17,7 +17,8 @@ public sealed record StationOutcome(
     DateTimeOffset FinishedAt,
     DateTimeOffset WindowFrom,
     int? RowsReceived,
-    int? RowsRejected,
+    int? RowsNull,
+    int? RowsFuture,
     string? Error,
     IReadOnlyList<Reading> Accepted);
 
@@ -208,21 +209,21 @@ public sealed class IngestionEngine(
     {
         var started = time.GetUtcNow();
         var since = previousLast is { } last ? last - _options.Overlap : now - _options.Backfill;
-        StationOutcome Outcome(string status, int? received, int? rejected, string? error, IReadOnlyList<Reading> accepted)
-            => new(station.Id, station.Code, status, started, time.GetUtcNow(), since, received, rejected, Truncate(error), accepted);
+        StationOutcome Outcome(string status, int? received, int? nulls, int? future, string? error, IReadOnlyList<Reading> accepted)
+            => new(station.Id, station.Code, status, started, time.GetUtcNow(), since, received, nulls, future, Truncate(error), accepted);
 
         try
         {
             if (!sources.TryGetValue(station.SourceCode, out var source))
             {
-                return Outcome(PollStatuses.SourceError, null, null, $"No adapter for source '{station.SourceCode}'.", []);
+                return Outcome(PollStatuses.SourceError, null, null, null, $"No adapter for source '{station.SourceCode}'.", []);
             }
 
             var result = await source.FetchSinceAsync(station.ToDescriptor(), since, cancellationToken).ConfigureAwait(false);
             var received = result.Observations.Count + result.NullsSkipped;
             if (result.Status is PollStatuses.SourceError or PollStatuses.ParseError)
             {
-                return Outcome(result.Status, received, null, result.Error, []);
+                return Outcome(result.Status, received, null, null, result.Error, []);
             }
 
             // Convert to canonical units. A pair missing from the table fails the batch rather than storing a wrong number.
@@ -233,7 +234,7 @@ public sealed class IngestionEngine(
                 var variable = variables[observation.VariableId];
                 if (!UnitConversions.TryConvert(variable.SourceUnit, variable.Unit, observation.Value, out var value))
                 {
-                    return Outcome(PollStatuses.ParseError, received, null,
+                    return Outcome(PollStatuses.ParseError, received, null, null,
                         $"No conversion from '{variable.SourceUnit}' to '{variable.Unit}' for {variable.Code}.", []);
                 }
 
@@ -245,7 +246,8 @@ public sealed class IngestionEngine(
             return Outcome(
                 advanced ? PollStatuses.Ok : PollStatuses.NoNewData,
                 received,
-                result.NullsSkipped + batch.RejectedFuture,
+                result.NullsSkipped,
+                batch.RejectedFuture,
                 null,
                 batch.Accepted);
         }
@@ -257,7 +259,7 @@ public sealed class IngestionEngine(
         {
             // A bug or an unexpected failure in one adapter must not stop the other stations, or the host.
             logger.LogError(e, "Fetching {Station} failed", station.Code);
-            return Outcome(PollStatuses.SourceError, null, null, $"{e.GetType().Name}: {e.Message}", []);
+            return Outcome(PollStatuses.SourceError, null, null, null, $"{e.GetType().Name}: {e.Message}", []);
         }
     }
 
@@ -405,7 +407,9 @@ public sealed class IngestionEngine(
                     Status = run.Status,
                     WindowFrom = run.WindowFrom,
                     RowsReceived = run.RowsReceived,
-                    RowsRejected = run.RowsRejected,
+                    RowsRejected = run.RowsNull + run.RowsFuture,
+                    RowsNull = run.RowsNull,
+                    RowsFuture = run.RowsFuture,
                     RowsUpserted = i == pending.Runs.Count - 1 ? upserted : null,
                     Error = run.Error,
                 });

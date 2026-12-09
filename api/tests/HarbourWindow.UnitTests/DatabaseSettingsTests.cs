@@ -16,6 +16,7 @@ public sealed class DatabaseSettingsTests
     public void Sets_connection_idle_lifetime_to_60_seconds()
     {
         var built = new NpgsqlConnectionStringBuilder(HarbourWindowDatabase.BuildConnectionString(NeonDirect));
+        Assert.Equal(GssEncryptionMode.Disable, built.GssEncryptionMode);
         Assert.Equal(60, built.ConnectionIdleLifetime);
     }
 

@@ -39,6 +39,14 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("finished_at");
 
+                    b.Property<int?>("RowsFuture")
+                        .HasColumnType("integer")
+                        .HasColumnName("rows_future");
+
+                    b.Property<int?>("RowsNull")
+                        .HasColumnType("integer")
+                        .HasColumnName("rows_null");
+
                     b.Property<int?>("RowsReceived")
                         .HasColumnType("integer")
                         .HasColumnName("rows_received");

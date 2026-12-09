@@ -42,6 +42,34 @@ public sealed class IngestionEngineTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Runs_record_null_and_future_rejections_separately()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync(Ct);
+        await using var harness = Create(cs, Hours(1));
+        // Holyrood: one valid value, one an hour in the future, and five nulls the adapter skipped.
+        harness.Erddap.Handler = (station, _) => station.Code != Holyrood ? null : SourceFetchResult.Ok(
+            [
+                new SourceObservation(SeedData.WaveHeightSignificant, ThisHour, 1.0),
+                new SourceObservation(SeedData.WaveHeightSignificant, DateTimeOffset.UtcNow.AddHours(1), 2.0),
+            ],
+            nullsSkipped: 5);
+
+        await harness.Engine.WarmAsync(Ct);
+        await harness.Engine.RunTickAsync(Ct);
+
+        await using var db = PostgresFixture.CreateContext(cs);
+        var run = await db.IngestionRuns.SingleAsync(r => r.StationId == SeedData.HolyroodBuoy2, Ct);
+        Assert.Equal(7, run.RowsReceived);
+        Assert.Equal(5, run.RowsNull);
+        Assert.Equal(1, run.RowsFuture);
+        Assert.Equal(6, run.RowsRejected);
+        Assert.Equal(1, run.RowsUpserted);
+        // A station with nothing rejected records zeros, not nulls.
+        var other = await db.IngestionRuns.SingleAsync(r => r.StationId == SeedData.StJohnsBuoy, Ct);
+        Assert.Equal((0, 0, 0), (other.RowsNull, other.RowsFuture, other.RowsRejected));
+    }
+
+    [Fact]
     public async Task Runs_older_than_30_days_are_deleted_once_a_day()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync(Ct);

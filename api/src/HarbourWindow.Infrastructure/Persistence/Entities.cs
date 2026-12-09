@@ -170,8 +170,14 @@ public sealed class IngestionRun
 
     public int? RowsReceived { get; set; }
 
-    /// <summary>Rows dropped before the upsert: nulls, and timestamps more than 10 minutes in the future.</summary>
+    /// <summary>Values dropped before the upsert: <see cref="RowsNull"/> + <see cref="RowsFuture"/>.</summary>
     public int? RowsRejected { get; set; }
+
+    /// <summary>Values the source sent as null (a sensor not reporting). Null on runs written before this column existed.</summary>
+    public int? RowsNull { get; set; }
+
+    /// <summary>Values timestamped more than 10 minutes in the future. Null on runs written before this column existed.</summary>
+    public int? RowsFuture { get; set; }
 
     public int? RowsUpserted { get; set; }
 
