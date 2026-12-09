@@ -18,14 +18,15 @@ variable "cloud_map_service_arn" {
 }
 
 variable "throttling_burst_limit" {
-  type    = number
-  default = 50
+  description = "Burst size across the whole stage (ADR 0002)."
+  type        = number
+  default     = 20
 }
 
 variable "throttling_rate_limit" {
-  description = "Requests per second across the whole stage."
+  description = "Requests per second across the whole stage. With no WAF this caps the API Gateway bill (ADR 0002)."
   type        = number
-  default     = 20
+  default     = 5
 }
 
 variable "log_retention_days" {

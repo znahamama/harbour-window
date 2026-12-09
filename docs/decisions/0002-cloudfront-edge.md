@@ -12,8 +12,8 @@
    TTL 86400; all query strings in the cache key; no headers; no cookies; gzip and brotli on. It
    keeps the AWS managed `Managed-AllViewerExceptHostHeader` origin request policy.
 3. **No AWS WAF.** The web ACL and its association are removed. The edge relies on CloudFront
-   caching plus API Gateway stage throttling (20 requests/second steady, burst 50, on the
-   `$default` stage; checked live on Dec 8).
+   caching plus API Gateway stage throttling on the `$default` stage: 5 requests/second steady,
+   burst 20 (lowered from 20/50 on Dec 9 to cap the worst-case bill; checked live).
 
 ## Why
 
@@ -50,17 +50,21 @@ On the flat-rate plan, WAF was included. On pay-as-you-go it would cost about $6
 request charges for one rate rule, close to half the rest of the bill. We drop it.
 
 What we lose: **per-IP rate limiting.** API Gateway's stage throttle is global, so one client
-sending more than 20 requests/second to uncached URLs (for example by varying a query string)
+sending more than 5 requests/second to uncached URLs (for example by varying a query string)
 gets everyone else `429`s too. CloudFront caching absorbs repeated requests for the same URL, and
 the app's handlers are cheap in-memory reads, so this is an availability risk, not a database
 risk: no request can reach Neon.
 
 What it also changes: **the bill has no ceiling any more.** The Free plan had no overage charges.
 On pay-as-you-go, every request CloudFront serves above 10 million a month is billed, and
-everything that passes the throttle is billed by API Gateway. A client running at the throttle
-limit all month would send about 52 million requests to API Gateway (about $52) and the same
-number to CloudFront (about $42 over the free 10 million). The AWS Budgets alerts at $15 and $25
-warn about this; they do not stop it. If it happens: add the WAF back with the rate rule
+everything that passes the throttle is billed by API Gateway. A client running at exactly the
+throttle limit (5 requests/second) for a 730-hour month sends about 13.1 million requests: about
+$13 at API Gateway ($1.00 per million) and about $3 at CloudFront (3.1 million over the free 10
+million, at $0.01 per 10,000), so about **$16 on top of the normal bill**. (At the earlier 20
+requests/second limit it was about $94.) The throttle caps only the API Gateway part: CloudFront
+also bills the requests API Gateway rejects with `429`, so a client sending faster than the limit
+raises the CloudFront part without bound, at $1 per million requests. The AWS Budgets alerts at
+$15 and $25 warn about this; they do not stop it. If it happens: add the WAF back with the rate rule
 (Terraform history has it), or block the client with a CloudFront Function.
 
 ## Prices used (read Dec 8, 2026; US region; the pages show no "last updated" date)

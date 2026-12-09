@@ -33,12 +33,18 @@ var v1 = app.MapGroup("/v1");
 
 // Infrastructure spike endpoint: proves the CloudFront → API Gateway → VPC link → Cloud Map → Fargate path
 // and that the origin-verify header arrives (the middleware has already checked it by the time this runs).
-v1.MapGet("/hello", (HttpRequest request) => TypedResults.Ok(new HelloResponse(
-    Message: "Hello from Harbour Window",
-    ServerTimeUtc: DateTimeOffset.UtcNow,
-    Host: Environment.MachineName,
-    ForwardedFor: request.Headers["X-Forwarded-For"].ToString(),
-    Via: request.Headers.Via.ToString())));
+// Cacheable for 60 seconds so the spike can show CloudFront's custom /v1 cache policy honouring Cache-Control
+// (a second request within a minute is "Hit from cloudfront"; see docs/decisions/0002-cloudfront-edge.md).
+v1.MapGet("/hello", (HttpContext context) =>
+{
+    context.Response.Headers.CacheControl = "public, max-age=60";
+    return TypedResults.Ok(new HelloResponse(
+        Message: "Hello from Harbour Window",
+        ServerTimeUtc: DateTimeOffset.UtcNow,
+        Host: Environment.MachineName,
+        ForwardedFor: context.Request.Headers["X-Forwarded-For"].ToString(),
+        Via: context.Request.Headers.Via.ToString()));
+});
 
 await app.RunAsync();
 return 0;

@@ -53,7 +53,7 @@ Every request enters through CloudFront: static files come from S3, and `/v1/*` 
 
 - **Default:** the private S3 bucket, through origin access control.
 - **`/v1/*`:** API Gateway, with a custom cache policy (`harbour-window-api`: TTL min 0, default 0, max 86400; all query strings in the key; no headers or cookies; gzip and brotli) plus the managed `AllViewerExceptHostHeader` origin request policy. CloudFront caches only what the API's `Cache-Control` headers allow. The policy must not key on `Host`: CloudFront forwards cache-key headers to the origin, and API Gateway rejects CloudFront's host name with `403` (found in the week-1 spike with the managed `UseOriginCacheControlHeaders-QueryStrings` policy).
-- **Rate limiting:** no WAF (on pay-as-you-go it would cost about $6/month plus requests). CloudFront caching absorbs repeated reads, and API Gateway stage throttling (20 requests/second, burst 50) caps what reaches the task. The throttle is global, not per IP: one client hammering uncached URLs can push everyone into `429`s. An in-app limiter would not help, because behind the VPC link every request appears to come from the same private address.
+- **Rate limiting:** no WAF (on pay-as-you-go it would cost about $6/month plus requests). CloudFront caching absorbs repeated reads, and API Gateway stage throttling (5 requests/second, burst 20) caps what reaches the task. The throttle is global, not per IP: one client hammering uncached URLs can push everyone into `429`s. An in-app limiter would not help, because behind the VPC link every request appears to come from the same private address.
 - **Same origin:** the site and the API share one hostname, so there is no CORS to configure.
 - **No bypass:** CloudFront adds a secret `X-Origin-Verify` header to `/v1/*` requests, and the API rejects any request without it. Calling the `execute-api` URL directly therefore gets `403` instead of skipping CloudFront's caching. The secret lives in SSM.
 
@@ -191,7 +191,7 @@ If the budget runs out anyway, the site keeps working from memory and the worker
 | Public IPv4 addresses | $3.65/month each, idle or not | Release any Elastic IP you create while experimenting. |
 | CloudWatch Logs | Log groups never expire by default; Debug-level request logging adds up past the 5 GB free tier | Terraform sets 14-day retention; log at Info; keep Container Insights off. |
 | Neon egress | Free plan includes 5 GB/month; going over suspends compute like CU-hours do | Only the worker and the startup warm-up read from Neon. |
-| CloudFront pay-as-you-go has no ceiling | Every request above 10M a month is billed ($0.01 per 10,000), and API Gateway bills everything that passes the throttle: one client at the 20 requests/second limit all month is about $52 at API Gateway plus about $42 at CloudFront | Budget alerts at $15 and $25. If it happens, add the WAF rate rule back (ADR 0002) or block the client with a CloudFront Function. |
+| CloudFront pay-as-you-go has no ceiling | Every request above 10M a month is billed ($0.01 per 10,000), and API Gateway bills everything that passes the throttle: one client at the 5 requests/second limit all month is about $13 at API Gateway plus about $3 at CloudFront (≈ $16). CloudFront also bills the throttled `429`s, so a faster client adds $1 per million requests with no cap | Budget alerts at $15 and $25. If it happens, add the WAF rate rule back (ADR 0002) or block the client with a CloudFront Function. |
 | Anthropic API (Phase 4) | Pay per token | Sign-in only, a pinned model, a per-run token cap and a monthly spending cap. |
 
 Set an AWS Budget alert at $15 and $25 per month, emailed to you, on day one.
@@ -328,7 +328,7 @@ Six read-only endpoints under `/v1`, all JSON, all timestamps in UTC, all served
 - **Identifiers:** stations and variables use stable lowercase codes, never database ids.
 - **Attribution travels with the data:** `/latest` and `/observations` include a `source` object (attribution text and licence URL), and every `/v1` response sends `Link: </v1/sources>; rel="license"`. The "Not for navigation or safety-of-life decisions" notice is in the OpenAPI description, so it appears at the top of `/docs`.
 - **Caching at the edge:** CloudFront caches `/v1/*` according to the API's headers. `/stations` and `/latest` send `Cache-Control: public, max-age=60`. An `/observations` range that ends more than 3 hours ago cannot change any more (the worker's overlap window is 2 hours), so it sends `max-age=86400`; anything newer sends `max-age=60`. To make cache keys repeat, `from` and `to` must be whole UTC hours.
-- **Rate limiting:** API Gateway stage throttling (20 requests/second, burst 50, across all clients), behind CloudFront caching. There is no per-IP limit in Phase 1: no WAF (ADR 0002), and an in-app limiter would see only the VPC link's private address. Over the limit: `429`.
+- **Rate limiting:** API Gateway stage throttling (5 requests/second, burst 20, across all clients), behind CloudFront caching. There is no per-IP limit in Phase 1: no WAF (ADR 0002), and an in-app limiter would see only the VPC link's private address. Over the limit: `429`.
 - **CORS:** none needed; the site and the API share one origin.
 - **Errors:** RFC 9457 problem details (`application/problem+json`), always with a `traceId`.
 

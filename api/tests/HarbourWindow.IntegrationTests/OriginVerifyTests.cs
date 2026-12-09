@@ -42,6 +42,7 @@ public sealed class OriginVerifyTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.False(response.Headers.CacheControl?.Public ?? false, "a 403 must never be publicly cacheable");
     }
 
     [Fact]
@@ -54,6 +55,8 @@ public sealed class OriginVerifyTests : IDisposable
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.Public);
+        Assert.Equal(TimeSpan.FromSeconds(60), response.Headers.CacheControl?.MaxAge);
     }
 
     [Fact]
