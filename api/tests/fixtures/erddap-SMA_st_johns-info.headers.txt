@@ -1,0 +1,12 @@
+HTTP/2 200 
+strict-transport-security: max-age=31536000; includeSubDomains
+x-frame-options: SAMEORIGIN
+content-disposition: attachment;filename=SMA_st_johns_info.json
+content-encoding: identity
+content-type: application/json;charset=UTF-8
+x-content-type-options: nosniff
+x-xss-protection: 1; mode=block
+access-control-allow-origin: *
+date: Wed, 09 Dec 2026 02:47:37 GMT
+server: Apache/2.4.71 (Win64) OpenSSL/3.5.9 PHP/8.4.28
+

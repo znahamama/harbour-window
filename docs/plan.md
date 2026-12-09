@@ -209,7 +209,7 @@ Store observations in one narrow ("long") table keyed by station, variable and t
 ```sql
 create table sources (
   id            smallint primary key,          -- explicit, seeded
-  code          text not null unique,          -- 'cioos-erddap', 'eccc-swob'
+  code          text not null unique,          -- 'smartatlantic-erddap', 'eccc-swob'
   name          text not null,
   base_url      text not null,
   licence_name  text not null,                 -- 'CC BY 4.0', 'ECCC Data Server End-use Licence'
@@ -231,6 +231,7 @@ create table stations (
   stale_after         interval not null,       -- St. John's buoy (30 min): '60 minutes'; hourly stations (Holyrood Buoy 2, ECCC): '2 hours'
   offline_after       interval not null default '3 days',
   is_active           boolean not null default true,
+  attribution         text,                    -- overrides the source's default; CYYT carries NAV CANADA's notice (ADR 0003)
   last_observation_at timestamptz,             -- max of ACCEPTED rows only
   last_poll_at        timestamptz,
   last_poll_status    text,                    -- 'ok' | 'no_new_data' | 'source_error' | 'parse_error'
@@ -359,7 +360,7 @@ Every station carries the same object. It separates "how old is the newest readi
       "latitude": 47.4618,
       "longitude": -53.1081,
       "timeZone": "America/St_Johns",
-      "source": "cioos-erddap",
+      "source": "smartatlantic-erddap",
       "freshness": {
         "status": "stale",
         "lastObservationAt": "2026-12-05T20:26:40Z",
@@ -480,7 +481,7 @@ Phase 1.0 ships 2 buoys and 2 ECCC weather stations through the `/v1` API to a d
 Claude Code builds each numbered task; at the end of each one, you commit and push with the one-sentence message it gives you: `git add -A && git commit -m "<what this task did>" && git push`.
 
 1. **Repo skeleton.** Monorepo folders, `docker-compose.yml` with Postgres on the same major version as your Neon project, `Directory.Build.props` with `<Nullable>enable</Nullable>`, `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` and the .NET analyzers on.
-2. **Database.** EF Core model with the snake\_case naming convention, entity configurations, generated migrations, and a seed migration for 2 sources, 5 stations, the variables and their field mappings with source units. The worker uses Neon's **direct (non-pooler) endpoint**, `Connection Idle Lifetime=60` (Neon closes idle connections when it suspends) and EF Core's retrying execution strategy.
+2. **Database.** EF Core model with the snake\_case naming convention, entity configurations, generated migrations, and a seed migration for 2 sources, 4 stations, the variables and their field mappings with source units ([ADR 0003](decisions/0003-database-model.md)). The worker uses Neon's **direct (non-pooler) endpoint**, `Connection Idle Lifetime=60` (Neon closes idle connections when it suspends) and EF Core's retrying execution strategy.
 3. **Source adapters** (Infrastructure). One interface, `IObservationSource.FetchSinceAsync(station, since, ct)`:
    - **ERDDAP:** `tabledap/{datasetId}.json?time,{fields}&time>={since}&orderBy("time")` in 7-day pages, against https://www.smartatlantic.ca/erddap (CIOOS Atlantic answers these datasets with a 302 redirect there; never follow a redirect to any other host); checks `columnUnits` against the mapping; maps the "Your query produced no matching results" response (an HTTP 404 in ERDDAP) to `no_new_data`, not an error.
    - **ECCC SWOB:** queries `swob-realtime` for one station sorted by time and checks each `-uom` field.
@@ -544,7 +545,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
 - The NT formatter: `2026-12-05T20:26:40Z` shows "4:56 PM" with the label "NST", and a July timestamp gets "NDT".
 - The station page shows the offline banner when MSW serves an offline fixture.
 
-**Smoke (Playwright, after deploy):** the live site loads, shows at least 5 station cards each with a badge, and opens a station page whose chart renders.
+**Smoke (Playwright, after deploy):** the live site loads, shows at least 4 station cards each with a badge, and opens a station page whose chart renders.
 
 ### Definition of done (1.0)
 
