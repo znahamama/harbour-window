@@ -99,8 +99,7 @@ data "aws_iam_policy_document" "execution" {
     resources = ["${aws_cloudwatch_log_group.api.arn}:*"]
   }
 
-  # Only the parameters this task uses, all under /harbour-window/. They use the AWS managed
-  # key alias/aws/ssm, whose key policy allows decryption through SSM within the account.
+  # Only the parameters this task is given (never /harbour-window/db/owner), each by exact ARN.
   dynamic "statement" {
     for_each = length(local.secrets) > 0 ? [1] : []
     content {
@@ -109,6 +108,35 @@ data "aws_iam_policy_document" "execution" {
       resources = values(local.secrets)
     }
   }
+
+  # Decryption of those same parameters only: SSM sets the parameter's ARN as the encryption
+  # context. They use the AWS managed key alias/aws/ssm, whose own key policy already allows
+  # decryption through SSM to the whole account, so this statement documents the exact grant
+  # rather than narrowing it; the ssm:GetParameters statement above is the effective limit.
+  dynamic "statement" {
+    for_each = length(local.secrets) > 0 ? [1] : []
+    content {
+      sid       = "DecryptTaskSecrets"
+      actions   = ["kms:Decrypt"]
+      resources = [data.aws_kms_alias.ssm.target_key_arn]
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["ssm.${data.aws_region.current.region}.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "kms:EncryptionContext:PARAMETER_ARN"
+        values   = values(local.secrets)
+      }
+    }
+  }
+}
+
+data "aws_kms_alias" "ssm" {
+  name = "alias/aws/ssm"
 }
 
 resource "aws_iam_role_policy" "execution" {

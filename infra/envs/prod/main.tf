@@ -32,10 +32,11 @@ module "ecs_service" {
   image_tag              = var.image_tag
   namespace_name         = "${local.name}.internal"
 
-  # The hello-world spike needs only the origin secret. Build-order task 2 adds
-  # ConnectionStrings__Default = local.ssm_parameter_arn["db_app"].
+  # The app role's connection string (least privilege) for the ingestion worker and warm-up,
+  # and the origin secret. The owner string (migrations) is never given to the task.
   secret_parameter_arns = {
-    "OriginVerify__Secret" = local.ssm_parameter_arn["origin_verify"]
+    "ConnectionStrings__Default" = local.ssm_parameter_arn["db_app"]
+    "OriginVerify__Secret"       = local.ssm_parameter_arn["origin_verify"]
   }
 }
 
