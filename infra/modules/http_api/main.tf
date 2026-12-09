@@ -25,10 +25,19 @@ resource "aws_apigatewayv2_integration" "api" {
   timeout_milliseconds   = 30000
 }
 
-# Only /v1/* is routed; /health, /docs and /openapi stay internal for now.
+# /v1/* is the API. /docs (Scalar's page and its three assets under /docs/) and /openapi/v1.json are
+# its public documentation. /health stays internal: only the container health check calls it.
 resource "aws_apigatewayv2_route" "v1" {
   api_id    = aws_apigatewayv2_api.this.id
   route_key = "ANY /v1/{proxy+}"
+  target    = "integrations/${aws_apigatewayv2_integration.api.id}"
+}
+
+resource "aws_apigatewayv2_route" "docs" {
+  for_each = toset(["GET /docs", "GET /docs/{proxy+}", "GET /openapi/{proxy+}"])
+
+  api_id    = aws_apigatewayv2_api.this.id
+  route_key = each.value
   target    = "integrations/${aws_apigatewayv2_integration.api.id}"
 }
 

@@ -16,6 +16,7 @@ public static class V1Endpoints
 
     private const string ShortCache = "public, max-age=60";
     private const string LongCache = "public, max-age=86400";
+    private const string DocsCache = "public, max-age=300";
 
     /// <summary>An /observations range ending this long ago can no longer change: the overlap window is 2 hours.</summary>
     private static readonly TimeSpan SettledAfter = TimeSpan.FromHours(3);
@@ -76,6 +77,34 @@ public static class V1Endpoints
             .WithName("Health")
             .WithSummary("Process up and cache warmed (200), or still warming (503)")
             .ExcludeFromDescription();
+
+    /// <summary>The public documentation paths: Scalar's page and assets, and the OpenAPI document.</summary>
+    public static bool IsDocsPath(PathString path)
+        => path.StartsWithSegments("/docs", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/openapi", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// <c>Cache-Control: public, max-age=300</c> on successful /docs and /openapi responses, replacing Scalar's
+    /// <c>no-cache</c>, so CloudFront serves the 4.8 MB scalar.js from its cache. Errors are never made cacheable.
+    /// </summary>
+    public static IApplicationBuilder UseDocsCaching(this IApplicationBuilder app)
+        => app.Use((context, next) =>
+        {
+            if (IsDocsPath(context.Request.Path))
+            {
+                context.Response.OnStarting(() =>
+                {
+                    if (context.Response.StatusCode < 400)
+                    {
+                        context.Response.Headers.CacheControl = DocsCache;
+                    }
+
+                    return Task.CompletedTask;
+                });
+            }
+
+            return next(context);
+        });
 
     /// <summary>Adds the licence link to every /v1 response, including errors written after an exception.</summary>
     public static IApplicationBuilder UseLicenceLink(this IApplicationBuilder app)

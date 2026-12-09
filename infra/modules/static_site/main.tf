@@ -10,6 +10,10 @@ data "aws_caller_identity" "current" {}
 locals {
   s3_origin_id  = "site"
   api_origin_id = "api"
+
+  # The API's public documentation: Scalar at /docs (it redirects to /docs/ and loads scalar.js,
+  # scalar.aspnetcore.js and favicon.svg from there) and the document at /openapi/v1.json.
+  api_docs_paths = ["/docs", "/docs/*", "/openapi/*"]
 }
 
 # ---------------------------------------------------------------------------
@@ -183,6 +187,21 @@ resource "aws_cloudfront_distribution" "this" {
     cache_policy_id          = aws_cloudfront_cache_policy.api.id
     origin_request_policy_id = data.aws_cloudfront_origin_request_policy.api.id
     compress                 = true
+  }
+
+  # Same origin, policies and origin-verify header as /v1/*; the app sends max-age=300 for these.
+  dynamic "ordered_cache_behavior" {
+    for_each = local.api_docs_paths
+    content {
+      path_pattern             = ordered_cache_behavior.value
+      target_origin_id         = local.api_origin_id
+      viewer_protocol_policy   = "redirect-to-https"
+      allowed_methods          = ["GET", "HEAD"]
+      cached_methods           = ["GET", "HEAD"]
+      cache_policy_id          = aws_cloudfront_cache_policy.api.id
+      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.api.id
+      compress                 = true
+    }
   }
 
   restrictions {

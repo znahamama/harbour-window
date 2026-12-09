@@ -11,8 +11,10 @@ modules/
   network/       VPC, two public subnets, no NAT; security groups for the VPC link and the task
   ecr/           API image repository, keep-last-5 lifecycle rule
   ecs_service/   cluster, Cloud Map namespace + SRV service, task definition, Fargate service
-  http_api/      HTTP API, VPC link, Cloud Map integration, ANY /v1/{proxy+}, stage throttling
-  static_site/   S3 site bucket, CloudFront pay-as-you-go (site + /v1/*), custom /v1 cache policy
+  http_api/      HTTP API, VPC link, Cloud Map integration, ANY /v1/{proxy+} and GET /docs, /docs/{proxy+},
+                 /openapi/{proxy+}, stage throttling
+  static_site/   S3 site bucket, CloudFront pay-as-you-go (site, /v1/*, and /docs, /docs/*, /openapi/* to
+                 the API), custom harbour-window-api cache policy
 scripts/
   sync-origin-verify.sh   copies the origin-verify secret from SSM into CloudFront
 ```
@@ -102,14 +104,19 @@ aws cloudfront wait distribution-deployed --id "$(terraform output -raw distribu
    The app answers 403 to any `/v1` request without the right header, so a 200 proves the
    header arrived.
 2. **No bypass.** `curl -i "$(terraform output -raw execute_api_endpoint)/v1/sources"` returns
-   `403` with `content-type: application/problem+json`.
-3. **The `/v1/*` policies.** The behaviour uses the custom `harbour-window-api` cache policy
+   `403` with `content-type: application/problem+json`, and so does `/docs/` on the same host.
+3. **The public docs.** Open `$(terraform output -raw site_url)/docs` in a browser: Scalar renders
+   the six `/v1` operations, with the "Not for navigation" notice at the top. The page loads only
+   `/docs/` (after a 302 from `/docs`), `/docs/scalar.js`, `/docs/scalar.aspnetcore.js`,
+   `/docs/favicon.svg` and `/openapi/v1.json`, all `200` with `Cache-Control: public, max-age=300`;
+   none comes from a CDN. Example requests use the page's own origin (the document's server is `/`).
+4. **The `/v1/*` policies.** The behaviour uses the custom `harbour-window-api` cache policy
    (no headers in the key, so `Host` is not forwarded) and `Managed-AllViewerExceptHostHeader`
    (origin request). A 403 or 404 from step 1 that is **not** `application/problem+json`
    (for example `{"message":"Forbidden"}`) means API Gateway received the wrong `Host`: see
    ADR 0002. Request a cacheable URL twice: `X-Cache` should go from `Miss from cloudfront` to
    `Hit from cloudfront`.
-4. **Cloud Map registers the task only after its health check passes.** Force a new deployment
+5. **Cloud Map registers the task only after its health check passes.** Force a new deployment
    and watch both sides:
 
    ```bash
@@ -129,7 +136,7 @@ aws cloudfront wait distribution-deployed --id "$(terraform output -raw distribu
 
    The new task should appear in Cloud Map (or turn `HEALTHY` there) only after ECS shows its
    `healthStatus` as `HEALTHY`.
-5. **Monthly cost** in the AWS Pricing Calculator for us-east-2 (Fargate ARM64 0.25 vCPU / 1 GB,
+6. **Monthly cost** in the AWS Pricing Calculator for us-east-2 (Fargate ARM64 0.25 vCPU / 1 GB,
    one public IPv4, HTTP API, VPC link, Cloud Map). Compare with the plan's ≈ US$13.20.
 
 Logs: `aws logs tail "$(terraform output -raw api_log_group)" --region us-east-2 --follow`, and

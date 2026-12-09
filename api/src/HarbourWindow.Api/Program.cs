@@ -51,6 +51,10 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
         Version = "v1",
         Description = ApiDescription.Text,
     };
+
+    // Relative: examples and "Test Request" resolve against whatever origin serves /docs (CloudFront).
+    // Generated from the request, the server would be API Gateway's execute-api host, which answers 403.
+    document.Servers = [new OpenApiServer { Url = "/" }];
     return Task.CompletedTask;
 }));
 
@@ -59,12 +63,18 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseLicenceLink();
+app.UseDocsCaching();
 app.UseMiddleware<OriginVerifyMiddleware>();
 
-// /health, /openapi/v1.json and /docs are not routed through API Gateway (only /v1/* is).
+// /docs and /openapi/v1.json are public through CloudFront, like /v1; /health stays internal.
 app.MapHealth();
 app.MapOpenApi();
-app.MapScalarApiReference("/docs", options => options.WithTitle("Harbour Window API"));
+app.MapScalarApiReference("/docs", options => options
+    .WithTitle("Harbour Window API")
+    .DisableAgent()
+    .DisableMcp()
+    .DisableTelemetry()
+    .HideDeveloperTools());
 app.MapV1();
 
 await app.RunAsync();

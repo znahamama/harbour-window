@@ -49,10 +49,11 @@ One monorepo, three deployables: a static React site and the API behind one Clou
 
 Every request enters through CloudFront: static files come from S3, and `/v1/*` goes through API Gateway to the one Fargate task, which answers from memory. Only the worker, writing every 15 minutes, ever reaches Neon.
 
-**Edge.** One CloudFront distribution on pay-as-you-go pricing, with two behaviours ([ADR 0002](decisions/0002-cloudfront-edge.md): the organization's SCP blocks the flat-rate plans):
+**Edge.** One CloudFront distribution on pay-as-you-go pricing, with these behaviours ([ADR 0002](decisions/0002-cloudfront-edge.md): the organization's SCP blocks the flat-rate plans):
 
 - **Default:** the private S3 bucket, through origin access control.
 - **`/v1/*`:** API Gateway, with a custom cache policy (`harbour-window-api`: TTL min 0, default 0, max 86400; all query strings in the key; no headers or cookies; gzip and brotli) plus the managed `AllViewerExceptHostHeader` origin request policy. CloudFront caches only what the API's `Cache-Control` headers allow. The policy must not key on `Host`: CloudFront forwards cache-key headers to the origin, and API Gateway rejects CloudFront's host name with `403` (found in the week-1 spike with the managed `UseOriginCacheControlHeaders-QueryStrings` policy).
+- **`/docs`, `/docs/*`, `/openapi/*`:** the API's public documentation (Scalar's page, its three assets and `/openapi/v1.json`), on the same origin, policies and origin-verify header as `/v1/*`. The app sends `Cache-Control: public, max-age=300` for them, and the document's server is the relative `/`, so example requests use the site's own origin. API Gateway routes `GET /docs`, `GET /docs/{proxy+}` and `GET /openapi/{proxy+}`; `/health` stays internal.
 - **Rate limiting:** no WAF (on pay-as-you-go it would cost about $6/month plus requests). CloudFront caching absorbs repeated reads, and API Gateway stage throttling (5 requests/second, burst 20) caps what reaches the task. The throttle is global, not per IP: one client hammering uncached URLs can push everyone into `429`s. An in-app limiter would not help, because behind the VPC link every request appears to come from the same private address.
 - **Same origin:** the site and the API share one hostname, so there is no CORS to configure.
 - **No bypass:** CloudFront adds a secret `X-Origin-Verify` header to `/v1/*` requests, and the API rejects any request without it. Calling the `execute-api` URL directly therefore gets `403` instead of skipping CloudFront's caching. The secret lives in SSM.
@@ -448,7 +449,7 @@ Pagination is keyset, not offset: the cursor holds the last `observed_at` return
 
 **6. `GET /v1/sources`**: each data source with licence name, licence URL and exact attribution text, plus `stationNotices`: each active station whose data carries its own notice, with the notice text (`[{ "station": "st-johns-international", "notice": "Observational data provided by NAV CANADA. All rights reserved." }]`). The site footer renders from this endpoint, so attribution cannot drift from the code.
 
-**Operational:** `GET /health` (process up and cache warm, for humans; never opens a database connection), `GET /openapi/v1.json`, `GET /docs` (Scalar). The ECS health check calls the app's `--healthcheck` mode, not HTTP.
+**Operational:** `GET /health` (200 once the cache has warmed, 503 before; never opens a database connection; internal only), and, public through CloudFront, `GET /openapi/v1.json` and `GET /docs` (Scalar), both `max-age=300`. The ECS health check runs the app's `--healthcheck` mode, which calls `/health` on loopback.
 
 ### Errors
 
@@ -507,7 +508,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
    - **Station page:** 7-day ECharts lines for 4 variables, breaks where data is missing, a banner for `stale` or `offline`, and the station's `notice` when it has one. Direction labels follow each variable's `direction` ("from" / "toward"). Requests snap `from`/`to` to whole hours.
    - **Every page:** footer with attributions from `/v1/sources` and a fixed "Not for navigation" notice.
    - Format times with a pinned locale, time and zone label separately: `en-US` renders the zone as "GMT-3:30", while `en-CA` gives "NST"/"NDT".
-10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (two behaviours, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted".
+10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (behaviours for the site, `/v1/*` and the docs paths, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted".
 11. **CI/CD.** `ci.yml` (build, unit, integration and frontend tests), `deploy-api.yml` (the migration step reads the owner connection string from SSM through OIDC), `deploy-web.yml`, `infra.yml`.
 12. **Ship 1.0.** Run 48 hours with no failed alarms, write the README, record the demo, and put the link on applications.
 

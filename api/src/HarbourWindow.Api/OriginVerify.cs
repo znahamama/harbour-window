@@ -17,8 +17,8 @@ internal sealed class OriginVerifyOptions
 }
 
 /// <summary>
-/// Rejects every <c>/v1</c> request that lacks CloudFront's origin-verify header, so calling the
-/// <c>execute-api</c> URL directly cannot skip the WAF. Fails closed: with no secret configured,
+/// Rejects every <c>/v1</c>, <c>/docs</c> and <c>/openapi</c> request that lacks CloudFront's origin-verify
+/// header, so calling the <c>execute-api</c> URL directly cannot skip CloudFront's caching. Fails closed: with no secret configured,
 /// <c>/v1</c> answers 403 everywhere except the Development environment.
 /// </summary>
 internal sealed partial class OriginVerifyMiddleware(
@@ -33,7 +33,9 @@ internal sealed partial class OriginVerifyMiddleware(
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (!context.Request.Path.StartsWithSegments("/v1", StringComparison.OrdinalIgnoreCase) || IsVerified(context))
+        var path = context.Request.Path;
+        var guarded = path.StartsWithSegments("/v1", StringComparison.OrdinalIgnoreCase) || V1.V1Endpoints.IsDocsPath(path);
+        if (!guarded || IsVerified(context))
         {
             await next(context);
             return;

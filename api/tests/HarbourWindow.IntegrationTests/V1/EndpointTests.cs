@@ -273,14 +273,43 @@ public sealed class EndpointTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData("/docs")] // redirects to /docs/
+    [InlineData("/docs/scalar.js")]
+    [InlineData("/docs/scalar.aspnetcore.js")]
+    [InlineData("/docs/favicon.svg")]
+    [InlineData("/openapi/v1.json")]
+    public async Task The_docs_page_and_everything_it_loads_cache_for_five_minutes(string path)
+    {
+        using var client = _factory.CreateVerifiedClient();
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertCacheControl(response, 300);
+    }
+
+    [Theory]
+    [InlineData("/docs/")]
+    [InlineData("/docs/scalar.js")]
+    [InlineData("/openapi/v1.json")]
+    public async Task The_docs_need_the_origin_header_too(string path)
+    {
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(response.Headers.CacheControl?.Public ?? false);
+    }
+
     [Fact]
     public async Task The_openapi_document_carries_the_not_for_navigation_notice_and_scalar_serves_docs()
     {
-        using var client = _factory.CreateClient();
+        using var client = _factory.CreateVerifiedClient();
         var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Ct);
         using var docs = await client.GetAsync(new Uri("/docs", UriKind.Relative), Ct);
 
         Assert.Contains("Not for navigation or safety-of-life decisions", document.GetProperty("info").GetProperty("description").GetString(), StringComparison.Ordinal);
+        Assert.Equal("/", Assert.Single(document.GetProperty("servers").EnumerateArray()).GetProperty("url").GetString());
         var paths = document.GetProperty("paths").EnumerateObject().Select(p => p.Name).ToList();
         Assert.Equal(
             ["/v1/stations", "/v1/stations/{code}", "/v1/stations/{code}/latest", "/v1/stations/{code}/observations", "/v1/variables", "/v1/sources"],
