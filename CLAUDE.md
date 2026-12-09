@@ -6,6 +6,13 @@
 - Finish every task by saying it is ready to commit and giving a one-sentence commit message.
 - Never add `Co-Authored-By` or any other attribution trailer to commit messages, PR text or files.
 
+## Deploying
+
+- Claude runs the deploy commands itself (terraform init/plan/apply, image build and push, scripts in `infra/scripts/`) instead of handing them to the owner. This replaces the earlier "stop before any `terraform apply`" rule.
+- Show the owner each `terraform plan` summary before applying it, then continue without waiting.
+- If AWS credentials expire, stop and ask the owner to run `aws login --region us-east-2`.
+- The Git rules above still apply: never `git commit` or `git push`.
+
 ## The plan
 
 - `docs/plan.md` is the build plan. Follow it, and ask before deviating from it (versions, architecture, task order, scope).
