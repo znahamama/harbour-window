@@ -6,15 +6,11 @@ namespace HarbourWindow.IntegrationTests;
 
 public sealed class OriginVerifyTests : IDisposable
 {
-    private const string Secret = "test-origin-secret";
+    private const string Secret = V1.ApiFactory.Secret;
 
-    private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>()
-        .WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Production");
-            builder.UseSetting("OriginVerify:Secret", Secret);
-            builder.UseSetting("Ingestion:Enabled", "false");
-        });
+    private readonly V1.ApiFactory _factory = new();
+
+    public OriginVerifyTests() => _factory.Seed();
 
     public void Dispose() => _factory.Dispose();
 
@@ -33,7 +29,7 @@ public sealed class OriginVerifyTests : IDisposable
     public async Task V1_without_the_right_header_is_403(string? header)
     {
         using var client = _factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/hello");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/sources");
         if (header is not null)
         {
             request.Headers.TryAddWithoutValidation("X-Origin-Verify", header);
@@ -50,7 +46,7 @@ public sealed class OriginVerifyTests : IDisposable
     public async Task V1_with_the_right_header_is_200()
     {
         using var client = _factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/hello");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/sources");
         request.Headers.Add("X-Origin-Verify", Secret);
 
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -66,7 +62,7 @@ public sealed class OriginVerifyTests : IDisposable
         using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseEnvironment("Production").UseSetting("Ingestion:Enabled", "false"));
         using var client = factory.CreateClient();
-        using var response = await client.GetAsync(new Uri("/v1/hello", UriKind.Relative), TestContext.Current.CancellationToken);
+        using var response = await client.GetAsync(new Uri("/v1/sources", UriKind.Relative), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 }

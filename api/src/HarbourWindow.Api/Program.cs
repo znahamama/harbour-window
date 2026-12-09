@@ -1,5 +1,8 @@
 using HarbourWindow.Api;
 using HarbourWindow.Api.Ingestion;
+using HarbourWindow.Api.V1;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 using HarbourWindow.Infrastructure.Persistence;
 using HarbourWindow.Infrastructure.Sources;
 
@@ -20,7 +23,10 @@ builder.Logging.AddJsonConsole(options =>
     options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
 });
 
-builder.Services.AddProblemDetails();
+// RFC 9457 problem details for every error. The framework adds traceId (the W3C trace id); this adds the
+// request path as instance.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+    context.ProblemDetails.Instance ??= context.HttpContext.Request.Path);
 builder.Services.Configure<OriginVerifyOptions>(builder.Configuration.GetSection(OriginVerifyOptions.SectionName));
 
 // The worker's database (ConnectionStrings:Default, Neon's direct endpoint). Read lazily: registering it
@@ -34,31 +40,32 @@ builder.Services.AddObservationSources(builder.Configuration);
 // The in-memory read path (every /v1 read is served from the cache, never from Postgres) and the worker that fills it.
 builder.Services.AddIngestion();
 
+// Signs /observations cursors with a key that survives deploys (ADR 0008).
+builder.Services.AddSingleton(provider => CursorSigner.FromConfiguration(provider.GetRequiredService<IConfiguration>()));
+
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
+{
+    document.Info = new OpenApiInfo
+    {
+        Title = "Harbour Window API",
+        Version = "v1",
+        Description = ApiDescription.Text,
+    };
+    return Task.CompletedTask;
+}));
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseLicenceLink();
 app.UseMiddleware<OriginVerifyMiddleware>();
 
-// Process up. Never opens a database connection. Not routed through API Gateway (only /v1/* is).
-app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")));
-
-var v1 = app.MapGroup("/v1");
-
-// Infrastructure spike endpoint: proves the CloudFront → API Gateway → VPC link → Cloud Map → Fargate path
-// and that the origin-verify header arrives (the middleware has already checked it by the time this runs).
-// Cacheable for 60 seconds so the spike can show CloudFront's custom /v1 cache policy honouring Cache-Control
-// (a second request within a minute is "Hit from cloudfront"; see docs/decisions/0002-cloudfront-edge.md).
-v1.MapGet("/hello", (HttpContext context) =>
-{
-    context.Response.Headers.CacheControl = "public, max-age=60";
-    return TypedResults.Ok(new HelloResponse(
-        Message: "Hello from Harbour Window",
-        ServerTimeUtc: DateTimeOffset.UtcNow,
-        Host: Environment.MachineName,
-        ForwardedFor: context.Request.Headers["X-Forwarded-For"].ToString(),
-        Via: context.Request.Headers.Via.ToString()));
-});
+// /health, /openapi/v1.json and /docs are not routed through API Gateway (only /v1/* is).
+app.MapHealth();
+app.MapOpenApi();
+app.MapScalarApiReference("/docs", options => options.WithTitle("Harbour Window API"));
+app.MapV1();
 
 await app.RunAsync();
 return 0;

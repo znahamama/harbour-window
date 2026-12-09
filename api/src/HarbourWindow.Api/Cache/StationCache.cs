@@ -93,15 +93,19 @@ public sealed record StationSnapshot(
 /// Everything the API serves, frozen: built once, never modified, replaced as a whole. A reader that holds
 /// a snapshot keeps a consistent view however many updates happen meanwhile.
 /// </summary>
-public sealed record CacheSnapshot(DateTimeOffset BuiltAt, ImmutableDictionary<string, StationSnapshot> Stations)
+public sealed record CacheSnapshot(
+    DateTimeOffset BuiltAt,
+    ImmutableDictionary<string, StationSnapshot> Stations,
+    CatalogReference Reference)
 {
     /// <summary>How far back raw values are held (and served). Older ranges get 400 from the API.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromDays(31);
 
     /// <summary>A snapshot with every catalog station and variable, and no values yet.</summary>
-    public static CacheSnapshot Empty(IEnumerable<CatalogStation> catalog, DateTimeOffset now)
+    public static CacheSnapshot Empty(IEnumerable<CatalogStation> catalog, CatalogReference reference, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(reference);
         return new CacheSnapshot(
             now,
             catalog.ToImmutableDictionary(
@@ -110,7 +114,8 @@ public sealed record CacheSnapshot(DateTimeOffset BuiltAt, ImmutableDictionary<s
                     s,
                     s.LastObservationAt,
                     null,
-                    s.Variables.ToImmutableDictionary(v => v.Code, v => new VariableSeries(v, null, [])))));
+                    s.Variables.ToImmutableDictionary(v => v.Code, v => new VariableSeries(v, null, [])))),
+            reference);
     }
 
     /// <summary>

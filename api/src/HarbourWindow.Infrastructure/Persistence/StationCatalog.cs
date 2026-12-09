@@ -65,6 +65,35 @@ public sealed record CatalogStation(
             Variables.Select(v => new FieldMapping(v.Id, v.SourceField, v.SourceUnit)).ToList());
 }
 
+/// <summary>A data source as <c>/v1/sources</c> describes it.</summary>
+public sealed record CatalogSource(string Code, string Name, string LicenceName, string LicenceUrl, string Attribution);
+
+/// <summary>A canonical variable as <c>/v1/variables</c> describes it.</summary>
+public sealed record CanonicalVariable(short Id, string Code, string Name, string Unit, string? Description);
+
+/// <summary>The reference data the API serves besides stations: every source and every canonical variable.</summary>
+public sealed record CatalogReference(IReadOnlyList<CatalogSource> Sources, IReadOnlyList<CanonicalVariable> Variables)
+{
+    /// <summary>The same rows built from the compiled seed data, for a cold start without the database.</summary>
+    public static CatalogReference FromSeed()
+        => new(
+            SeedData.Sources.OrderBy(s => s.Id).Select(ToCatalog).ToList(),
+            SeedData.Variables.OrderBy(v => v.Id).Select(ToCanonical).ToList());
+
+    /// <summary>Loads every source and variable: two small queries, once at startup.</summary>
+    public static async Task<CatalogReference> LoadAsync(HarbourWindowDbContext db, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var sources = await db.Sources.AsNoTracking().OrderBy(s => s.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var variables = await db.Variables.AsNoTracking().OrderBy(v => v.Id).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return new(sources.Select(ToCatalog).ToList(), variables.Select(ToCanonical).ToList());
+    }
+
+    private static CatalogSource ToCatalog(Source s) => new(s.Code, s.Name, s.LicenceName, s.LicenceUrl, s.Attribution);
+
+    private static CanonicalVariable ToCanonical(Variable v) => new(v.Id, v.Code, v.Name, v.Unit, v.Description);
+}
+
 public static class StationCatalog
 {
     /// <summary>

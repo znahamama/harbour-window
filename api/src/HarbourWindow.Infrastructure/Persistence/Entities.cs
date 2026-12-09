@@ -102,6 +102,9 @@ public sealed class Variable
 
     /// <summary>Canonical unit: <c>m</c>, <c>m/s</c>, <c>s</c>, <c>degC</c>, <c>hPa</c>, <c>deg</c>, <c>%</c>.</summary>
     public required string Unit { get; set; }
+
+    /// <summary>One plain sentence for <c>/v1/variables</c>: what is measured, and how.</summary>
+    public string? Description { get; set; }
 }
 
 /// <summary>How one source field at one station maps to a canonical variable.</summary>

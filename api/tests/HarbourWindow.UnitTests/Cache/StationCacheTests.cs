@@ -21,7 +21,7 @@ public sealed class StationCacheTests
         Assert.Null(cache.Current);
         Assert.Throws<InvalidOperationException>(() => cache.Update(s => s));
 
-        cache.Replace(CacheSnapshot.Empty(Catalog.All(), Now));
+        cache.Replace(CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now));
 
         Assert.True(cache.IsWarm);
         Assert.Equal(4, cache.Current!.Stations.Count);
@@ -30,7 +30,7 @@ public sealed class StationCacheTests
     [Fact]
     public void The_empty_snapshot_has_every_variable_with_its_metadata_and_notice()
     {
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now);
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now);
 
         Assert.Equal(12, snapshot.Stations[Holyrood].Variables.Count);
         Assert.Equal(DirectionConventions.To, snapshot.Stations[Holyrood].Variables["wave_direction"].Variable.DirectionConvention);
@@ -41,7 +41,7 @@ public sealed class StationCacheTests
     [Fact]
     public void Readings_merge_sorted_with_one_value_per_time_whatever_the_arrival_order()
     {
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now)
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now)
             .WithReadings(Holyrood, [Wave(-1, 1.0), Wave(-3, 3.0), Wave(-2, 2.0)], Now)
             // Overlaps two hours, corrects hour -2, adds hour 0, and arrives newest first.
             .WithReadings(Holyrood, [Wave(0, 0.5), Wave(-2, 2.5), Wave(-1, 1.0)], Now);
@@ -57,7 +57,7 @@ public sealed class StationCacheTests
     [Fact]
     public void An_older_batch_does_not_change_the_latest_value_or_last_observation_at()
     {
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now)
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now)
             .WithReadings(Holyrood, [Wave(-1, 1.0)], Now)
             .WithReadings(Holyrood, [Wave(-5, 5.0)], Now);
 
@@ -71,7 +71,7 @@ public sealed class StationCacheTests
     public void Values_older_than_31_days_leave_the_series_but_the_latest_value_stays()
     {
         var old = Now.AddDays(-31).AddMinutes(-1);
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now)
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now)
             .WithReadings(Holyrood, [new Reading(SeedData.WaveHeightSignificant, old, 9.0)], Now);
 
         var series = snapshot.Stations[Holyrood].Variables[WaveHeight];
@@ -82,7 +82,7 @@ public sealed class StationCacheTests
     [Fact]
     public void The_window_slides_as_time_passes()
     {
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now)
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now)
             .WithReadings(Holyrood, [Wave(-24 * 31, 1.0), Wave(-24 * 30, 2.0)], Now);
         Assert.Equal(2, snapshot.Stations[Holyrood].Variables[WaveHeight].Points.Length);
 
@@ -99,7 +99,7 @@ public sealed class StationCacheTests
     public void Readings_for_variables_the_station_does_not_report_are_ignored()
     {
         // Relative humidity is an ECCC variable; Holyrood does not map it.
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now)
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now)
             .WithReadings(Holyrood, [new Reading(SeedData.RelativeHumidity, Now, 80)], Now);
 
         Assert.DoesNotContain(snapshot.Stations[Holyrood].Variables.Values, v => v.Points.Length > 0);
@@ -110,7 +110,7 @@ public sealed class StationCacheTests
     public void A_snapshot_never_changes_after_it_is_published()
     {
         var cache = new StationCache();
-        cache.Replace(CacheSnapshot.Empty(Catalog.All(), Now).WithReadings(Holyrood, [Wave(-1, 1.0)], Now));
+        cache.Replace(CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now).WithReadings(Holyrood, [Wave(-1, 1.0)], Now));
         var held = cache.Current!;
 
         cache.Update(s => s.WithReadings(Holyrood, [Wave(0, 2.0), Wave(-1, 9.0)], Now));
@@ -127,7 +127,7 @@ public sealed class StationCacheTests
     public async Task Concurrent_updates_are_never_lost()
     {
         var cache = new StationCache();
-        cache.Replace(CacheSnapshot.Empty(Catalog.All(), Now));
+        cache.Replace(CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now));
         const int Writers = 8;
         const int PerWriter = 50;
 
@@ -195,7 +195,7 @@ public sealed class StationCacheTests
     [Fact]
     public void Freshness_is_evaluated_when_read()
     {
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now).WithReadings(Holyrood, [Wave(-1, 1.0)], Now);
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now).WithReadings(Holyrood, [Wave(-1, 1.0)], Now);
         var station = snapshot.Stations[Holyrood];
 
         Assert.Equal(FreshnessStatus.Live, station.Freshness(Now).Status);
@@ -208,7 +208,7 @@ public sealed class StationCacheTests
     public void A_full_month_at_every_station_stays_small_and_fast()
     {
         // 31 days at each station's own cadence, every variable: the plan's ~36,000 values.
-        var snapshot = CacheSnapshot.Empty(Catalog.All(), Now);
+        var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now);
         foreach (var station in Catalog.All())
         {
             var steps = (int)(CacheSnapshot.Window / station.ExpectedInterval);
@@ -225,7 +225,7 @@ public sealed class StationCacheTests
         => new(SeedData.WaveHeightSignificant, Now.AddHours(hours), value);
 
     private static VariableSeries SeriesWithHours(params int[] hours)
-        => CacheSnapshot.Empty(Catalog.All(), Now)
+        => CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now)
             .WithReadings(Holyrood, hours.Select(h => Wave(h, h)), Now)
             .Stations[Holyrood].Variables[WaveHeight];
 }

@@ -62,6 +62,7 @@ public sealed class IngestionEngine(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<int, PendingStation> _pending = [];
     private IReadOnlyList<CatalogStation>? _catalog;
+    private CatalogReference _reference = CatalogReference.FromSeed();
     private DateOnly? _lastPurge;
 
     /// <summary>Test hook: runs inside the write transaction right after the advisory lock is taken.</summary>
@@ -154,6 +155,7 @@ public sealed class IngestionEngine(
             var ct = timeout.Token;
 
             var catalog = await StationCatalog.LoadAsync(db, stationOptions.Value, ct).ConfigureAwait(false);
+            var reference = await CatalogReference.LoadAsync(db, ct).ConfigureAwait(false);
             var polls = await db.Stations.AsNoTracking()
                 .Where(s => s.LastPollAt != null)
                 .Select(s => new { s.Code, s.LastPollAt, s.LastPollStatus, s.LastPollError })
@@ -174,7 +176,7 @@ public sealed class IngestionEngine(
                 .Concat(latest.Select(o => (o.StationId, Reading: new Reading(o.VariableId, o.ObservedAt, o.Value))))
                 .ToLookup(x => x.StationId, x => x.Reading);
 
-            var snapshot = CacheSnapshot.Empty(catalog, now);
+            var snapshot = CacheSnapshot.Empty(catalog, reference, now);
             foreach (var station in catalog)
             {
                 snapshot = snapshot.WithReadings(station.Code, readings[station.Id], now);
@@ -187,6 +189,7 @@ public sealed class IngestionEngine(
 
             cache.Replace(snapshot);
             _catalog = catalog;
+            _reference = reference;
             WarmedFrom = "database";
             logger.LogInformation(
                 "Cache warmed from the database: {Stations} stations, {Values} values", catalog.Count, window.Count);
@@ -279,7 +282,7 @@ public sealed class IngestionEngine(
 
         if (cache.Current is null)
         {
-            cache.Replace(Apply(CacheSnapshot.Empty(catalog, now)));
+            cache.Replace(Apply(CacheSnapshot.Empty(catalog, _reference, now)));
         }
         else
         {

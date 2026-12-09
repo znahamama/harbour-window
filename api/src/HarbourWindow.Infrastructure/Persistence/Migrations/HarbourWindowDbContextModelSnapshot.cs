@@ -658,6 +658,10 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("code");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -682,6 +686,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)1,
                             Code = "wind_speed_avg",
+                            Description = "Wind speed averaged over the reporting period, at the sensor's height.",
                             Name = "Wind speed (average)",
                             Unit = "m/s"
                         },
@@ -689,6 +694,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)2,
                             Code = "wind_speed_max",
+                            Description = "Highest wind speed (gust) in the reporting period, at the sensor's height.",
                             Name = "Wind speed (maximum)",
                             Unit = "m/s"
                         },
@@ -696,6 +702,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)3,
                             Code = "wind_direction",
+                            Description = "Direction the wind blows from, in degrees clockwise from true north.",
                             Name = "Wind direction (from)",
                             Unit = "deg"
                         },
@@ -703,6 +710,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)4,
                             Code = "air_temperature",
+                            Description = "Air temperature near the station.",
                             Name = "Air temperature",
                             Unit = "degC"
                         },
@@ -710,6 +718,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)5,
                             Code = "air_pressure",
+                            Description = "Atmospheric pressure. Land stations report it reduced to mean sea level.",
                             Name = "Air pressure",
                             Unit = "hPa"
                         },
@@ -717,6 +726,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)6,
                             Code = "sea_surface_temperature",
+                            Description = "Water temperature at the surface, measured by the buoy.",
                             Name = "Sea surface temperature",
                             Unit = "degC"
                         },
@@ -724,6 +734,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)7,
                             Code = "wave_height_significant",
+                            Description = "Average height of the highest third of waves, trough to crest.",
                             Name = "Significant wave height",
                             Unit = "m"
                         },
@@ -731,6 +742,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)8,
                             Code = "wave_height_max",
+                            Description = "Highest single wave in the measurement period, trough to crest.",
                             Name = "Maximum wave height",
                             Unit = "m"
                         },
@@ -738,6 +750,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)9,
                             Code = "wave_period_max",
+                            Description = "Period of the highest wave in the measurement period.",
                             Name = "Maximum wave period",
                             Unit = "s"
                         },
@@ -745,6 +758,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)10,
                             Code = "wave_direction",
+                            Description = "Mean wave direction in degrees clockwise from true north. Each station states whether it is the direction waves come from or travel toward.",
                             Name = "Wave direction",
                             Unit = "deg"
                         },
@@ -752,6 +766,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)11,
                             Code = "current_speed_surface",
+                            Description = "Speed of the water current near the surface.",
                             Name = "Surface current speed",
                             Unit = "m/s"
                         },
@@ -759,6 +774,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)12,
                             Code = "current_direction_surface",
+                            Description = "Direction the surface current flows toward, in degrees clockwise from true north.",
                             Name = "Surface current direction",
                             Unit = "deg"
                         },
@@ -766,6 +782,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)13,
                             Code = "dew_point_temperature",
+                            Description = "Temperature at which the air would become saturated with water vapour.",
                             Name = "Dew point temperature",
                             Unit = "degC"
                         },
@@ -773,6 +790,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             Id = (short)14,
                             Code = "relative_humidity",
+                            Description = "Water vapour in the air as a percentage of saturation.",
                             Name = "Relative humidity",
                             Unit = "%"
                         });

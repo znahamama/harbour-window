@@ -98,10 +98,10 @@ aws cloudfront wait distribution-deployed --id "$(terraform output -raw distribu
 ## Week-1 spike: what to confirm
 
 1. **The whole path works, and the origin header reaches the task.**
-   `curl -i "$(terraform output -raw site_url)/v1/hello"` returns `200` with the hello JSON.
+   `curl -i "$(terraform output -raw site_url)/v1/sources"` returns `200` with the sources JSON.
    The app answers 403 to any `/v1` request without the right header, so a 200 proves the
    header arrived.
-2. **No bypass.** `curl -i "$(terraform output -raw execute_api_endpoint)/v1/hello"` returns
+2. **No bypass.** `curl -i "$(terraform output -raw execute_api_endpoint)/v1/sources"` returns
    `403` with `content-type: application/problem+json`.
 3. **The `/v1/*` policies.** The behaviour uses the custom `harbour-window-api` cache policy
    (no headers in the key, so `Host` is not forwarded) and `Managed-AllViewerExceptHostHeader`

@@ -137,20 +137,20 @@ internal static class SeedData
 
     public static readonly Variable[] Variables =
     [
-        new() { Id = WindSpeedAvg, Code = "wind_speed_avg", Name = "Wind speed (average)", Unit = "m/s" },
-        new() { Id = WindSpeedMax, Code = "wind_speed_max", Name = "Wind speed (maximum)", Unit = "m/s" },
-        new() { Id = WindDirection, Code = "wind_direction", Name = "Wind direction (from)", Unit = "deg" },
-        new() { Id = AirTemperature, Code = "air_temperature", Name = "Air temperature", Unit = "degC" },
-        new() { Id = AirPressure, Code = "air_pressure", Name = "Air pressure", Unit = "hPa" },
-        new() { Id = SeaSurfaceTemperature, Code = "sea_surface_temperature", Name = "Sea surface temperature", Unit = "degC" },
-        new() { Id = WaveHeightSignificant, Code = "wave_height_significant", Name = "Significant wave height", Unit = "m" },
-        new() { Id = WaveHeightMax, Code = "wave_height_max", Name = "Maximum wave height", Unit = "m" },
-        new() { Id = WavePeriodMax, Code = "wave_period_max", Name = "Maximum wave period", Unit = "s" },
-        new() { Id = WaveDirection, Code = "wave_direction", Name = "Wave direction", Unit = "deg" },
-        new() { Id = CurrentSpeedSurface, Code = "current_speed_surface", Name = "Surface current speed", Unit = "m/s" },
-        new() { Id = CurrentDirectionSurface, Code = "current_direction_surface", Name = "Surface current direction", Unit = "deg" },
-        new() { Id = DewPointTemperature, Code = "dew_point_temperature", Name = "Dew point temperature", Unit = "degC" },
-        new() { Id = RelativeHumidity, Code = "relative_humidity", Name = "Relative humidity", Unit = "%" },
+        new() { Id = WindSpeedAvg, Code = "wind_speed_avg", Name = "Wind speed (average)", Unit = "m/s", Description = "Wind speed averaged over the reporting period, at the sensor's height." },
+        new() { Id = WindSpeedMax, Code = "wind_speed_max", Name = "Wind speed (maximum)", Unit = "m/s", Description = "Highest wind speed (gust) in the reporting period, at the sensor's height." },
+        new() { Id = WindDirection, Code = "wind_direction", Name = "Wind direction (from)", Unit = "deg", Description = "Direction the wind blows from, in degrees clockwise from true north." },
+        new() { Id = AirTemperature, Code = "air_temperature", Name = "Air temperature", Unit = "degC", Description = "Air temperature near the station." },
+        new() { Id = AirPressure, Code = "air_pressure", Name = "Air pressure", Unit = "hPa", Description = "Atmospheric pressure. Land stations report it reduced to mean sea level." },
+        new() { Id = SeaSurfaceTemperature, Code = "sea_surface_temperature", Name = "Sea surface temperature", Unit = "degC", Description = "Water temperature at the surface, measured by the buoy." },
+        new() { Id = WaveHeightSignificant, Code = "wave_height_significant", Name = "Significant wave height", Unit = "m", Description = "Average height of the highest third of waves, trough to crest." },
+        new() { Id = WaveHeightMax, Code = "wave_height_max", Name = "Maximum wave height", Unit = "m", Description = "Highest single wave in the measurement period, trough to crest." },
+        new() { Id = WavePeriodMax, Code = "wave_period_max", Name = "Maximum wave period", Unit = "s", Description = "Period of the highest wave in the measurement period." },
+        new() { Id = WaveDirection, Code = "wave_direction", Name = "Wave direction", Unit = "deg", Description = "Mean wave direction in degrees clockwise from true north. Each station states whether it is the direction waves come from or travel toward." },
+        new() { Id = CurrentSpeedSurface, Code = "current_speed_surface", Name = "Surface current speed", Unit = "m/s", Description = "Speed of the water current near the surface." },
+        new() { Id = CurrentDirectionSurface, Code = "current_direction_surface", Name = "Surface current direction", Unit = "deg", Description = "Direction the surface current flows toward, in degrees clockwise from true north." },
+        new() { Id = DewPointTemperature, Code = "dew_point_temperature", Name = "Dew point temperature", Unit = "degC", Description = "Temperature at which the air would become saturated with water vapour." },
+        new() { Id = RelativeHumidity, Code = "relative_humidity", Name = "Relative humidity", Unit = "%", Description = "Water vapour in the air as a percentage of saturation." },
     ];
 
     public static readonly StationVariable[] StationVariables =
