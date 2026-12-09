@@ -1,4 +1,5 @@
 using HarbourWindow.Api;
+using HarbourWindow.Api.Cache;
 using HarbourWindow.Infrastructure.Persistence;
 using HarbourWindow.Infrastructure.Sources;
 
@@ -29,6 +30,9 @@ builder.Services.AddHarbourWindowDatabase();
 // Source adapters (ERDDAP, ECCC SWOB): typed HttpClients with a 20-second budget per request. Registering
 // them makes no request; the ingestion worker (task 6) calls them.
 builder.Services.AddObservationSources(builder.Configuration);
+
+// The in-memory read path: every /v1 read is served from this snapshot, never from Postgres.
+builder.Services.AddSingleton<StationCache>();
 
 var app = builder.Build();
 

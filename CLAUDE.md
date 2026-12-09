@@ -48,3 +48,5 @@ Terraform references them **by name only** (ARNs built from the name, or ECS `se
 ## Database
 
 - Neon runs **Postgres 18.7** in region **aws-us-east-2**. Local Postgres (docker-compose, Testcontainers) uses the same major version, 18.
+- Claude may apply **additive** migrations to Neon without asking: new tables, new nullable columns, new rows, and data fixes to seed rows. Use the owner connection string from SSM (`/harbour-window/db/owner`), passed through `HARBOURWINDOW_MIGRATIONS_CONNECTION`, never printed. List every migration applied, and what it changed, in the task summary.
+- Ask first before applying any migration that drops, renames or retypes anything, or deletes data.
