@@ -64,6 +64,13 @@ describe('OverviewPage', () => {
     expect(within(sea).getAllByText('No recent data')).toHaveLength(3)
   })
 
+  it("links each card to the station's page", async () => {
+    renderOverview()
+    const holyrood = await card('Holyrood Buoy 2')
+    expect(within(holyrood).getByRole('link', { name: 'Holyrood Buoy 2' })).toHaveAttribute('href', '/stations/holyrood-buoy-2')
+    expect(within(holyrood).getByRole('link', { name: /7-day charts/ })).toHaveAttribute('href', '/stations/holyrood-buoy-2')
+  })
+
   it('shows the NAV CANADA notice on CYYT only', async () => {
     renderOverview()
     const notice = 'Observational data provided by NAV CANADA. All rights reserved.'

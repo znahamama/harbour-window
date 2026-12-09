@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router'
+import { Link, Outlet, ScrollRestoration } from 'react-router'
 import { SiteFooter } from './SiteFooter'
 
 export function Layout() {
@@ -9,7 +9,7 @@ export function Layout() {
           <Mark />
           <div>
             <h1 className="font-condensed text-[1.7rem] leading-none font-semibold tracking-tight">
-              <a href="/" className="focus-visible:outline-chart">Harbour Window</a>
+              <Link to="/" className="focus-visible:outline-chart">Harbour Window</Link>
             </h1>
             <p className="mt-1 text-sm text-shoal/80">Live sea and weather around St. John&apos;s and Conception Bay</p>
           </div>
@@ -22,6 +22,7 @@ export function Layout() {
         <Outlet />
       </main>
       <SiteFooter />
+      <ScrollRestoration />
     </div>
   )
 }

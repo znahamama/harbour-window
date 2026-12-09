@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import type {
   Freshness,
   LatestResponse,
+  ObservationsResponse,
   SourceList,
   StationDetail,
   StationList,
@@ -115,6 +116,39 @@ function find(code: unknown): Fixture | undefined {
   return STATIONS.find((s) => s.summary.code === code)
 }
 
+const HOUR = 3_600_000
+
+/** Hours, counted from the start of the requested range, with no reading: one 6-hour hole at Holyrood. */
+export const HOLYROOD_MISSING_HOURS = [40, 41, 42, 43, 44, 45]
+
+const SERIES_VALUES: Record<string, number> = {
+  wind_speed_avg: 9, wind_speed_max: 12.7, wind_direction: 240, wave_height_significant: 0.6, wave_direction: 357,
+  air_temperature: 2.1, air_pressure: 1010.5, relative_humidity: 63,
+}
+
+/** Hourly readings over the requested range, up to NOW, as /observations returns them. */
+export function observations(code: string, variable: string, from: string, to: string): ObservationsResponse {
+  const s = find(code)!
+  const start = Date.parse(from)
+  const end = Math.min(Date.parse(to), NOW.getTime())
+  const items = []
+  for (let t = start, i = 0; t < end; t += HOUR, i++) {
+    if (code === 'holyrood-buoy-2' && HOLYROOD_MISSING_HOURS.includes(i)) continue
+    items.push({ t: new Date(t).toISOString().replace('.000Z', 'Z'), v: (SERIES_VALUES[variable] ?? 1) + (i % 5) / 10 })
+  }
+
+  const declared = s.variables.find((v) => v.code === variable)!
+  return {
+    station: code,
+    variable: { code: variable, unit: declared.unit, direction: declared.direction },
+    source: s.latest.source,
+    from,
+    to,
+    items,
+    nextCursor: null,
+  }
+}
+
 const notFound = () => HttpResponse.json({ title: 'Not Found', status: 404 }, { status: 404 })
 
 export const handlers = [
@@ -128,6 +162,15 @@ export const handlers = [
   http.get('*/v1/stations/:code/latest', ({ params }) => {
     const s = find(params.code)
     return s ? HttpResponse.json<LatestResponse>(s.latest) : notFound()
+  }),
+  http.get('*/v1/stations/:code/observations', ({ params, request }) => {
+    const url = new URL(request.url)
+    const s = find(params.code)
+    const variable = url.searchParams.get('variable') ?? ''
+    if (!s || !s.variables.some((v) => v.code === variable)) return notFound()
+    return HttpResponse.json<ObservationsResponse>(
+      observations(s.summary.code, variable, url.searchParams.get('from')!, url.searchParams.get('to')!),
+    )
   }),
   http.get('*/v1/sources', () => HttpResponse.json<SourceList>(SOURCES)),
 ]
