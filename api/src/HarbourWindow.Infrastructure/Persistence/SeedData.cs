@@ -180,11 +180,12 @@ internal static class SeedData
         Map(stationId, CurrentDirectionSurface, "curr_dir_avg", "degree"),
     ];
 
-    // The 6 ECCC variables kept, reported by both CAJW and CYYT.
+    // The 6 ECCC variables kept, reported by both CAJW and CYYT. Wind is the 2-minute average: CYYT
+    // sends the 10-minute average only in its 3-hourly synoptic reports, but the 2-minute one in every report.
     private static StationVariable[] EcccMappings(int stationId) =>
     [
-        Map(stationId, WindSpeedAvg, "avg_wnd_spd_10m_pst10mts", "km/h"),
-        Map(stationId, WindDirection, "avg_wnd_dir_10m_pst10mts", "°"),
+        Map(stationId, WindSpeedAvg, "avg_wnd_spd_10m_pst2mts", "km/h"),
+        Map(stationId, WindDirection, "avg_wnd_dir_10m_pst2mts", "°"),
         Map(stationId, AirTemperature, "air_temp", "°C"),
         Map(stationId, AirPressure, "mslp", "hPa"),
         Map(stationId, DewPointTemperature, "dwpt_temp", "°C"),

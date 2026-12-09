@@ -1,0 +1,31 @@
+To: SmartBay@smartbay.ca
+  (creator_email in the ERDDAP metadata of SMA_Holyrood_Buoy2 and SMA_st_johns,
+   https://www.smartatlantic.ca/erddap/info/SMA_Holyrood_Buoy2/index.html)
+Subject: Holyrood Buoy 2 wave direction: "to" or "from"?
+
+Hello SmartBay team,
+
+I'm building Harbour Window, a non-commercial portfolio project: a public REST API and
+dashboard that shows live data from Holyrood Buoy 2 and the St. John's buoy, read from
+your ERDDAP server under CC BY 4.0 with attribution to the Marine Institute.
+
+I have one question about wave direction before I store it. The two datasets describe
+wave_dir_avg differently:
+
+  SMA_Holyrood_Buoy2  wave_dir_avg  long_name     = Sea Surface Wave To Direction
+                                    standard_name = sea_surface_wave_to_direction
+  SMA_st_johns        wave_dir_avg  long_name     = Sea Surface Wave From Direction
+                                    standard_name = sea_surface_wave_from_direction
+
+Both are in degrees. Wind direction is "from" on both buoys, and current direction is "to"
+on both.
+
+Is Holyrood's wave direction really the direction the waves travel toward, while
+St. John's is the direction they come from? Or does one of the labels need correcting?
+Until I hear back, I'll store and show both values exactly as your server gives them.
+
+Thank you for publishing this data.
+
+Best regards,
+[Your name]
+[Your email]

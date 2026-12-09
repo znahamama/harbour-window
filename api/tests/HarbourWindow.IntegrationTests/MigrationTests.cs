@@ -93,7 +93,7 @@ public sealed class MigrationTests(PostgresFixture postgres)
             sv => sv.StationId == stations["SMA_Holyrood_Buoy2"].Id && sv.SourceField == "curr_spd_avg", Ct);
         Assert.Equal("mm s-1", currentSpeed.SourceUnit);
         var ecccWind = await db.StationVariables.SingleAsync(
-            sv => sv.StationId == stations["CYYT"].Id && sv.SourceField == "avg_wnd_spd_10m_pst10mts", Ct);
+            sv => sv.StationId == stations["CYYT"].Id && sv.SourceField == "avg_wnd_spd_10m_pst2mts", Ct);
         Assert.Equal("km/h", ecccWind.SourceUnit);
     }
 

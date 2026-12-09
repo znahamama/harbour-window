@@ -23,9 +23,9 @@ Build-order task 2 builds the EF Core model, generates the migrations and seeds 
 
 | Id | Code | Unit | Buoys (SmartAtlantic field, unit) | ECCC (SWOB field, unit) |
 | --- | --- | --- | --- | --- |
-| 1 | `wind_speed_avg` | m/s | `wind_spd_avg`, `m s-1` | `avg_wnd_spd_10m_pst10mts`, `km/h` |
+| 1 | `wind_speed_avg` | m/s | `wind_spd_avg`, `m s-1` | `avg_wnd_spd_10m_pst2mts`, `km/h` |
 | 2 | `wind_speed_max` | m/s | `wind_spd_max`, `m s-1` | |
-| 3 | `wind_direction` | deg | `wind_dir_avg`, `degree` | `avg_wnd_dir_10m_pst10mts`, `°` |
+| 3 | `wind_direction` | deg | `wind_dir_avg`, `degree` | `avg_wnd_dir_10m_pst2mts`, `°` |
 | 4 | `air_temperature` | degC | `air_temp_avg`, `degree_C` | `air_temp`, `°C` |
 | 5 | `air_pressure` | hPa | `air_pressure_avg`, `mbar` | `mslp`, `hPa` |
 | 6 | `sea_surface_temperature` | degC | `surface_temp_avg`, `degree_C` | |
@@ -38,7 +38,7 @@ Build-order task 2 builds the EF Core model, generates the migrations and seeds 
 | 13 | `dew_point_temperature` | degC | | `dwpt_temp`, `°C` |
 | 14 | `relative_humidity` | % | | `rel_hum`, `%` |
 
-The ECCC six are the ones both stations report and the plan's row estimate assumes. ECCC wind is the 10-minute average (the 2-minute average and gusts are not kept; CYYT's gust field is usually null).
+The ECCC six are the ones both stations report and the plan's row estimate assumes. ECCC wind is the **2-minute** average. The first seed used the 10-minute average, but a recorded CYYT window (Dec 7, 07:00–13:00 UTC) shows CYYT sends it only in its 3-hourly synoptic reports (09:00, 12:00). The 2-minute average is in every report at both stations. Migration `UseTwoMinuteEcccWind` (task 3, ADR 0004) switches both stations; units are unchanged. Gusts are not kept.
 
 **Where the source units come from.** The day-one data fixtures show only 3 of the 12 buoy fields (`wave_ht_sig`, `wind_spd_avg`, `surface_temp_avg`). The other units were read from each dataset's ERDDAP metadata on Dec 9, 2026, 02:47 UTC, saved as new fixtures: `api/tests/fixtures/erddap-SMA_Holyrood_Buoy2-info.json` and `erddap-SMA_st_johns-info.json` (with headers). Both datasets use the same names and units for all 12 fields, and their units agree with the data responses' `columnUnits`. ECCC units are from the day-one SWOB fixtures. Station coordinates are from the same metadata (ERDDAP `geospatial_lat/lon`, SWOB geometry).
 
@@ -54,5 +54,5 @@ Both migrations were applied with `/harbour-window/db/owner` (`neondb_owner`). T
 
 ## Open
 
-- **Wave direction convention.** SmartAtlantic labels Holyrood's `wave_dir_avg` "Sea Surface Wave **To** Direction" and St. John's "Sea Surface Wave **From** Direction", with the same unit. Confirm with SmartAtlantic before task 4. If the labels are right, Holyrood's values need 180° added before storage.
-- **Both SSM connection strings are stored wrapped in double quotes.** The app refuses them as they are. Re-save them without quotes before the task first reads them (task 6/10). Applying the migrations stripped the quotes in the shell for that run only.
+- **Wave direction convention.** SmartAtlantic labels Holyrood's `wave_dir_avg` "Sea Surface Wave **To** Direction" (`sea_surface_wave_to_direction`) and St. John's "Sea Surface Wave **From** Direction" (`sea_surface_wave_from_direction`), with the same unit. Asked SmartAtlantic (draft in `docs/outreach/`). Until they answer, values are kept exactly as the source gives them (ADR 0004). If the labels are right, Holyrood's values need 180° added before storage.
+- ~~Both SSM connection strings are stored wrapped in double quotes.~~ Fixed Dec 9: both re-saved without quotes (version 2, still SecureString with `alias/aws/ssm`), and both connect as read from SSM (`neondb_owner`, `harbour_app`).

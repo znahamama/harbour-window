@@ -1,0 +1,34 @@
+To: ECWeather-Meteo@ec.gc.ca
+  (service contact in the MSC GeoMet-OGC-API description at api.weather.gc.ca,
+   https://api.weather.gc.ca/openapi?f=json, info.contact)
+Subject: Showing St. John's International (CYYT) SWOB observations on a public non-commercial site
+
+Hello,
+
+I'm building Harbour Window, a non-commercial portfolio project: a public website and REST
+API that shows current weather and buoy observations around St. John's, Newfoundland. It
+reads hourly observations from the swob-realtime collection on api.weather.gc.ca for two
+stations: St. John's West Climate (CAJW) and St. John's International (CYYT).
+
+The site follows the ECCC Data Server End-use Licence. It shows "Data Source: Environment
+and Climate Change Canada" and the licence statement with a link to the licence, uses no
+ECCC or Government of Canada logos, and does not imply endorsement.
+
+CYYT's observations have data_pvdr "NAV CANADA" and carry the notice "Observational data
+provided by NAV CANADA. All rights reserved." in data_attrib_not. Because of that notice,
+I want to check before publishing:
+
+  May NAV CANADA observations from St. John's International (CYYT), obtained through
+  api.weather.gc.ca, be shown publicly on a free, non-commercial portfolio website, with
+  the NAV CANADA notice displayed next to the data?
+
+The site would show the latest values and up to 31 days of history (temperature, dew point,
+humidity, sea-level pressure, and wind speed and direction), with units converted. It offers
+no bulk download of the raw reports.
+
+If this needs NAV CANADA's permission rather than ECCC's, could you point me to the right
+contact? If it isn't allowed, I'll drop CYYT and show only CAJW.
+
+Thank you,
+[Your name]
+[Your email]

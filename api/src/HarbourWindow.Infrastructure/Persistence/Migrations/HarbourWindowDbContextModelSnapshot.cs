@@ -542,14 +542,14 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 3,
                             VariableId = (short)1,
-                            SourceField = "avg_wnd_spd_10m_pst10mts",
+                            SourceField = "avg_wnd_spd_10m_pst2mts",
                             SourceUnit = "km/h"
                         },
                         new
                         {
                             StationId = 3,
                             VariableId = (short)3,
-                            SourceField = "avg_wnd_dir_10m_pst10mts",
+                            SourceField = "avg_wnd_dir_10m_pst2mts",
                             SourceUnit = "°"
                         },
                         new
@@ -584,14 +584,14 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 4,
                             VariableId = (short)1,
-                            SourceField = "avg_wnd_spd_10m_pst10mts",
+                            SourceField = "avg_wnd_spd_10m_pst2mts",
                             SourceUnit = "km/h"
                         },
                         new
                         {
                             StationId = 4,
                             VariableId = (short)3,
-                            SourceField = "avg_wnd_dir_10m_pst10mts",
+                            SourceField = "avg_wnd_dir_10m_pst2mts",
                             SourceUnit = "°"
                         },
                         new

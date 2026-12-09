@@ -1,5 +1,6 @@
 using HarbourWindow.Api;
 using HarbourWindow.Infrastructure.Persistence;
+using HarbourWindow.Infrastructure.Sources;
 
 // The ECS container health check runs `dotnet HarbourWindow.Api.dll --healthcheck`:
 // the runtime image has no curl, so the app checks itself and exits 0 or 1.
@@ -24,6 +25,10 @@ builder.Services.Configure<OriginVerifyOptions>(builder.Configuration.GetSection
 // The worker's database (ConnectionStrings:Default, Neon's direct endpoint). Read lazily: registering it
 // opens no connection, and no request path resolves it, because reads are served from memory.
 builder.Services.AddHarbourWindowDatabase();
+
+// Source adapters (ERDDAP, ECCC SWOB): typed HttpClients with a 20-second budget per request. Registering
+// them makes no request; the ingestion worker (task 6) calls them.
+builder.Services.AddObservationSources(builder.Configuration);
 
 var app = builder.Build();
 
