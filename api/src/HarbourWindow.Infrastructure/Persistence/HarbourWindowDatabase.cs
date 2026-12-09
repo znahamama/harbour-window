@@ -83,7 +83,9 @@ public static class HarbourWindowDatabase
     /// is first resolved, not at startup, so the API runs without one, and registering opens no connection.
     /// </summary>
     public static IServiceCollection AddHarbourWindowDatabase(this IServiceCollection services)
-        => services.AddDbContext<HarbourWindowDbContext>((provider, options) =>
+    {
+        services.AddOptions<StationOptions>().BindConfiguration(StationOptions.SectionName);
+        return services.AddDbContext<HarbourWindowDbContext>((provider, options) =>
         {
             var raw = provider.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionStringName);
             if (string.IsNullOrWhiteSpace(raw))
@@ -94,6 +96,7 @@ public static class HarbourWindowDatabase
 
             Configure(options, raw);
         });
+    }
 
     private static bool IsNeonHost(string host)
         => host.EndsWith(".neon.tech", StringComparison.OrdinalIgnoreCase);

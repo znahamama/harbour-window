@@ -354,6 +354,10 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("variable_id");
 
+                    b.Property<string>("DirectionConvention")
+                        .HasColumnType("text")
+                        .HasColumnName("direction_convention");
+
                     b.Property<string>("SourceField")
                         .IsRequired()
                         .HasColumnType("text")
@@ -367,7 +371,10 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                     b.HasKey("StationId", "VariableId")
                         .HasName("pk_station_variables");
 
-                    b.ToTable("station_variables", (string)null);
+                    b.ToTable("station_variables", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_station_variables_direction_convention", "direction_convention in ('from', 'to')");
+                        });
 
                     b.HasData(
                         new
@@ -388,6 +395,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 1,
                             VariableId = (short)3,
+                            DirectionConvention = "from",
                             SourceField = "wind_dir_avg",
                             SourceUnit = "degree"
                         },
@@ -437,6 +445,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 1,
                             VariableId = (short)10,
+                            DirectionConvention = "to",
                             SourceField = "wave_dir_avg",
                             SourceUnit = "degree"
                         },
@@ -451,6 +460,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 1,
                             VariableId = (short)12,
+                            DirectionConvention = "to",
                             SourceField = "curr_dir_avg",
                             SourceUnit = "degree"
                         },
@@ -472,6 +482,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 2,
                             VariableId = (short)3,
+                            DirectionConvention = "from",
                             SourceField = "wind_dir_avg",
                             SourceUnit = "degree"
                         },
@@ -521,6 +532,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 2,
                             VariableId = (short)10,
+                            DirectionConvention = "from",
                             SourceField = "wave_dir_avg",
                             SourceUnit = "degree"
                         },
@@ -535,6 +547,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 2,
                             VariableId = (short)12,
+                            DirectionConvention = "to",
                             SourceField = "curr_dir_avg",
                             SourceUnit = "degree"
                         },
@@ -549,6 +562,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 3,
                             VariableId = (short)3,
+                            DirectionConvention = "from",
                             SourceField = "avg_wnd_dir_10m_pst2mts",
                             SourceUnit = "°"
                         },
@@ -591,6 +605,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 4,
                             VariableId = (short)3,
+                            DirectionConvention = "from",
                             SourceField = "avg_wnd_dir_10m_pst2mts",
                             SourceUnit = "°"
                         },

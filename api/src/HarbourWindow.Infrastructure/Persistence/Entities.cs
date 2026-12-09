@@ -111,7 +111,7 @@ public sealed class StationVariable
 
     public short VariableId { get; set; }
 
-    /// <summary>The source's field name, e.g. <c>wave_ht_sig</c> or <c>avg_wnd_spd_10m_pst10mts</c>.</summary>
+    /// <summary>The source's field name, e.g. <c>wave_ht_sig</c> or <c>avg_wnd_spd_10m_pst2mts</c>.</summary>
     public required string SourceField { get; set; }
 
     /// <summary>
@@ -119,6 +119,22 @@ public sealed class StationVariable
     /// compares the unit it receives with this; a mismatch fails the batch as <c>parse_error</c>.
     /// </summary>
     public required string SourceUnit { get; set; }
+
+    /// <summary>
+    /// For direction variables only: <c>from</c> or <c>to</c> (<see cref="DirectionConventions"/>), as the
+    /// source labels this station's field. Values are stored as the source gives them, never flipped, so the
+    /// API passes the convention through and the UI labels each station correctly. Null for non-directions.
+    /// </summary>
+    public string? DirectionConvention { get; set; }
+}
+
+public static class DirectionConventions
+{
+    /// <summary>The direction the wind, waves or current come from (meteorological convention).</summary>
+    public const string From = "from";
+
+    /// <summary>The direction the waves or current travel toward (oceanographic convention).</summary>
+    public const string To = "to";
 }
 
 /// <summary>One value. Key: (station, variable, observed time).</summary>

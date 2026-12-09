@@ -57,6 +57,9 @@ internal sealed class StationVariableConfiguration : IEntityTypeConfiguration<St
     public void Configure(EntityTypeBuilder<StationVariable> builder)
     {
         builder.HasKey(sv => new { sv.StationId, sv.VariableId });
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_station_variables_direction_convention",
+            $"direction_convention in ('{DirectionConventions.From}', '{DirectionConventions.To}')"));
 
         builder.HasOne<Station>().WithMany().HasForeignKey(sv => sv.StationId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<Variable>().WithMany().HasForeignKey(sv => sv.VariableId).OnDelete(DeleteBehavior.NoAction);

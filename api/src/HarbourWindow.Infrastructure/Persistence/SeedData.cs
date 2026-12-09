@@ -37,7 +37,6 @@ internal static class SeedData
         "Data Source: Environment and Climate Change Canada. Contains information licenced under the "
         + "Data Server End-use Licence of Environment and Climate Change Canada. Units converted by Harbour Window.";
 
-    public const string NavCanadaNotice = "Observational data provided by NAV CANADA. All rights reserved.";
 
     public static readonly Source[] Sources =
     [
@@ -132,7 +131,7 @@ internal static class SeedData
             OfflineAfter = TimeSpan.FromDays(3),
             IsActive = true,
             // The SWOB data carries this notice (data_attrib_not); it must be shown with the data.
-            Attribution = EcccAttribution + " " + NavCanadaNotice,
+            Attribution = EcccAttribution + " " + NavCanada.Notice,
         },
     ];
 
@@ -156,28 +155,32 @@ internal static class SeedData
 
     public static readonly StationVariable[] StationVariables =
     [
-        .. BuoyMappings(HolyroodBuoy2),
-        .. BuoyMappings(StJohnsBuoy),
+        // SmartAtlantic labels Holyrood's wave direction "to" (sea_surface_wave_to_direction) and St. John's
+        // "from" (sea_surface_wave_from_direction). Kept as labelled until SmartAtlantic confirms (ADR 0006).
+        .. BuoyMappings(HolyroodBuoy2, waveDirection: DirectionConventions.To),
+        .. BuoyMappings(StJohnsBuoy, waveDirection: DirectionConventions.From),
         .. EcccMappings(StJohnsWestClimate),
         .. EcccMappings(StJohnsInternational),
     ];
 
     // The 12 buoy variables. Both SmartAtlantic datasets name and unit these fields identically;
     // curr_spd_avg / curr_dir_avg are the first of the 20 current-profile bins.
-    private static StationVariable[] BuoyMappings(int stationId) =>
+    // Direction conventions are the datasets' own CF standard_names: wind_from_direction,
+    // sea_surface_wave_{to|from}_direction, sea_water_velocity_to_direction.
+    private static StationVariable[] BuoyMappings(int stationId, string waveDirection) =>
     [
         Map(stationId, WindSpeedAvg, "wind_spd_avg", "m s-1"),
         Map(stationId, WindSpeedMax, "wind_spd_max", "m s-1"),
-        Map(stationId, WindDirection, "wind_dir_avg", "degree"),
+        Map(stationId, WindDirection, "wind_dir_avg", "degree", DirectionConventions.From),
         Map(stationId, AirTemperature, "air_temp_avg", "degree_C"),
         Map(stationId, AirPressure, "air_pressure_avg", "mbar"),
         Map(stationId, SeaSurfaceTemperature, "surface_temp_avg", "degree_C"),
         Map(stationId, WaveHeightSignificant, "wave_ht_sig", "m"),
         Map(stationId, WaveHeightMax, "wave_ht_max", "m"),
         Map(stationId, WavePeriodMax, "wave_period_max", "s"),
-        Map(stationId, WaveDirection, "wave_dir_avg", "degree"),
+        Map(stationId, WaveDirection, "wave_dir_avg", "degree", waveDirection),
         Map(stationId, CurrentSpeedSurface, "curr_spd_avg", "mm s-1"),
-        Map(stationId, CurrentDirectionSurface, "curr_dir_avg", "degree"),
+        Map(stationId, CurrentDirectionSurface, "curr_dir_avg", "degree", DirectionConventions.To),
     ];
 
     // The 6 ECCC variables kept, reported by both CAJW and CYYT. Wind is the 2-minute average: CYYT
@@ -185,13 +188,22 @@ internal static class SeedData
     private static StationVariable[] EcccMappings(int stationId) =>
     [
         Map(stationId, WindSpeedAvg, "avg_wnd_spd_10m_pst2mts", "km/h"),
-        Map(stationId, WindDirection, "avg_wnd_dir_10m_pst2mts", "°"),
+        // SWOB does not label the convention in the response; ECCC's wind direction is the direction the
+        // wind blows from, as in every WMO surface report.
+        Map(stationId, WindDirection, "avg_wnd_dir_10m_pst2mts", "°", DirectionConventions.From),
         Map(stationId, AirTemperature, "air_temp", "°C"),
         Map(stationId, AirPressure, "mslp", "hPa"),
         Map(stationId, DewPointTemperature, "dwpt_temp", "°C"),
         Map(stationId, RelativeHumidity, "rel_hum", "%"),
     ];
 
-    private static StationVariable Map(int stationId, short variableId, string sourceField, string sourceUnit)
-        => new() { StationId = stationId, VariableId = variableId, SourceField = sourceField, SourceUnit = sourceUnit };
+    private static StationVariable Map(int stationId, short variableId, string sourceField, string sourceUnit, string? directionConvention = null)
+        => new()
+        {
+            StationId = stationId,
+            VariableId = variableId,
+            SourceField = sourceField,
+            SourceUnit = sourceUnit,
+            DirectionConvention = directionConvention,
+        };
 }

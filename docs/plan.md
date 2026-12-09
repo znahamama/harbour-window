@@ -11,7 +11,7 @@ Harbour Window is a public, versioned REST API (C# / ASP.NET Core) and a React +
 - Backend: ASP.NET Core Web API, EF Core, PostgreSQL. Ingestion runs as a .NET `BackgroundService` in the same process as the API.
 - Frontend: React + TypeScript, built with Vite, hosted as a static site on S3.
 - Hosting: one ECS Fargate task (API + ingestion) in public subnets, no NAT gateway, no load balancer; Neon free-tier Postgres; CloudFront in front of both the site and the API; Terraform for everything; GitHub Actions with OIDC.
-- Data: SmartAtlantic buoys (Holyrood Buoy 2, St. John's) from SmartAtlantic's own ERDDAP server (CIOOS Atlantic redirects there) under CC BY 4.0, plus the two ECCC weather stations in St. John's: St. John's West Climate (ECCC data) and St. John's International (NAV CANADA data, redistribution to confirm). No live water level: every allowed NL tide source is stale, and CHS is excluded.
+- Data: SmartAtlantic buoys (Holyrood Buoy 2, St. John's) from SmartAtlantic's own ERDDAP server (CIOOS Atlantic redirects there) under CC BY 4.0, plus the two ECCC weather stations in St. John's: St. John's West Climate (ECCC data) and St. John's International (NAV CANADA data, shown with NAV CANADA's notice; ECCC asked to confirm redistribution, ADR 0005). No live water level: every allowed NL tide source is stale, and CHS is excluded.
 - **The database is the durable store, not the read path.** The API answers anything from the last 31 days out of memory, so no visitor can wake Neon.
 - Outages are a feature, not an edge case: every response and every screen says how old the data is and whether the source is reachable.
 - Tests: xUnit + Testcontainers for .NET, one Playwright smoke test for the front end.
@@ -250,6 +250,7 @@ create table station_variables (               -- how a source field maps to a c
   variable_id   smallint not null references variables(id),
   source_field  text     not null,             -- 'wave_ht_sig', 'curr_spd_avg'
   source_unit   text     not null,             -- exactly as the source states it: 'mm s-1', 'km/h'
+  direction_convention text check (direction_convention in ('from','to')),  -- direction variables only, as the source labels them (ADR 0006)
   primary key (station_id, variable_id)
 );
 
@@ -327,7 +328,8 @@ Six read-only endpoints under `/v1`, all JSON, all timestamps in UTC, all served
 - **Time:** stored as `timestamptz`, returned as ISO 8601 UTC with `Z` (`2026-12-05T20:26:40Z`). Every station includes `"timeZone": "America/St_Johns"`; the UI renders Newfoundland time. The API never returns local time.
 - **Units:** SI, stated on every variable (`m`, `m/s`, `degC`, `hPa`, `deg`, `%`). The UI converts wind to knots for display.
 - **Identifiers:** stations and variables use stable lowercase codes, never database ids.
-- **Attribution travels with the data:** `/latest` and `/observations` include a `source` object (attribution text and licence URL), and every `/v1` response sends `Link: </v1/sources>; rel="license"`. The "Not for navigation or safety-of-life decisions" notice is in the OpenAPI description, so it appears at the top of `/docs`.
+- **Attribution travels with the data:** `/latest` and `/observations` include a `source` object (attribution text, licence URL and the station's `notice`, `null` unless the station's data carries one), and every `/v1` response sends `Link: </v1/sources>; rel="license"`. St. John's International's notice, "Observational data provided by NAV CANADA. All rights reserved.", appears wherever its data does: the `notice` field of its station objects and source objects, `/v1/sources`, its station card and its station page (ADR 0005).
+- **Direction conventions:** direction variables (`unit: "deg"`) carry `"direction": "from"` or `"to"` per station, exactly as the source labels them. Values are never flipped, so Holyrood Buoy 2's waves are "to" and the St. John's buoy's "from" until SmartAtlantic confirms (ADR 0006). The "Not for navigation or safety-of-life decisions" notice is in the OpenAPI description, so it appears at the top of `/docs`.
 - **Caching at the edge:** CloudFront caches `/v1/*` according to the API's headers. `/stations` and `/latest` send `Cache-Control: public, max-age=60`. An `/observations` range that ends more than 3 hours ago cannot change any more (the worker's overlap window is 2 hours), so it sends `max-age=86400`; anything newer sends `max-age=60`. To make cache keys repeat, `from` and `to` must be whole UTC hours.
 - **Rate limiting:** API Gateway stage throttling (5 requests/second, burst 20, across all clients), behind CloudFront caching. There is no per-IP limit in Phase 1: no WAF (ADR 0002), and an in-app limiter would see only the VPC link's private address. Over the limit: `429`.
 - **CORS:** none needed; the site and the API share one origin.
@@ -387,8 +389,10 @@ Every station carries the same object. It separates "how old is the newest readi
   "expectedIntervalSeconds": 3600,
   "variables": [
     { "code": "wave_height_significant", "name": "Significant wave height", "unit": "m" },
+    { "code": "wave_direction", "name": "Wave direction", "unit": "deg", "direction": "to" },
     { "code": "wind_speed_avg", "name": "Wind speed (average)", "unit": "m/s" }
   ],
+  "notice": null,
   "freshness": { "status": "stale", "lastObservationAt": "2026-12-05T20:26:40Z", "ageSeconds": 176000, "staleAfterSeconds": 7200, "lastPollAt": "2026-12-07T21:30:00Z", "lastPollStatus": "no_new_data" }
 }
 ```
@@ -401,7 +405,8 @@ Every station carries the same object. It separates "how old is the newest readi
   "source": {
     "attribution": "Holyrood Buoy 2: Marine Institute, Memorial University (SmartAtlantic), via CIOOS Atlantic. Units converted and quality-flagged by Harbour Window.",
     "licence": "CC BY 4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "notice": null
   },
   "freshness": { "status": "stale", "lastObservationAt": "2026-12-05T20:26:40Z", "ageSeconds": 176000, "staleAfterSeconds": 7200, "lastPollAt": "2026-12-07T21:30:00Z", "lastPollStatus": "no_new_data" },
   "values": [
@@ -441,7 +446,7 @@ Pagination is keyset, not offset: the cursor holds the last `observed_at` return
 
 **5. `GET /v1/variables`**: every canonical variable with name, unit and description.
 
-**6. `GET /v1/sources`**: each data source with licence name, licence URL and exact attribution text. The site footer renders from this endpoint, so attribution cannot drift from the code.
+**6. `GET /v1/sources`**: each data source with licence name, licence URL and exact attribution text, plus `stationNotices`: each active station whose data carries its own notice, with the notice text (`[{ "station": "st-johns-international", "notice": "Observational data provided by NAV CANADA. All rights reserved." }]`). The site footer renders from this endpoint, so attribution cannot drift from the code.
 
 **Operational:** `GET /health` (process up and cache warm, for humans; never opens a database connection), `GET /openapi/v1.json`, `GET /docs` (Scalar). The ECS health check calls the app's `--healthcheck` mode, not HTTP.
 
@@ -498,8 +503,8 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
 8. **Container.** Multi-stage Dockerfile for `linux/arm64`, non-root user, port 8080, and a `--healthcheck` mode that exits 0 only when the process is up and the cache has warmed once.
 9. **Frontend.**
    - Vite `react-ts` template, TypeScript pinned to `~6.0.3`, Tailwind, the generated client committed to the repo.
-   - **Overview page:** a card per station with freshness badge, latest values (wind in knots), and "Updated 4:56 PM NST".
-   - **Station page:** 7-day ECharts lines for 4 variables, breaks where data is missing, a banner for `stale` or `offline`. Requests snap `from`/`to` to whole hours.
+   - **Overview page:** a card per station with freshness badge, latest values (wind in knots), and "Updated 4:56 PM NST". A station with a `notice` shows it on its card (St. John's International: NAV CANADA's notice).
+   - **Station page:** 7-day ECharts lines for 4 variables, breaks where data is missing, a banner for `stale` or `offline`, and the station's `notice` when it has one. Direction labels follow each variable's `direction` ("from" / "toward"). Requests snap `from`/`to` to whole hours.
    - **Every page:** footer with attributions from `/v1/sources` and a fixed "Not for navigation" notice.
    - Format times with a pinned locale, time and zone label separately: `en-US` renders the zone as "GMT-3:30", while `en-CA` gives "NST"/"NDT".
 10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (two behaviours, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted".
@@ -816,7 +821,7 @@ The two most likely problems are buoy feeds going dark in winter and scope creep
 | Risk | Fallback |
 | --- | --- |
 | CC BY 4.0 requires attribution and a note that changes were made | Attribution per source comes from `/v1/sources` and travels in every data response; it says "units converted and quality-flagged by Harbour Window". Each ERDDAP dataset's own `license` attribute is read at startup rather than hard-coded. |
-| ECCC's licence terms | Show its standard statement, "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada", with a link to the licence, plus "Data Source: Environment and Climate Change Canada". No ECCC or Government of Canada logos, nothing implying endorsement. St. John's International data carries "Observational data provided by NAV CANADA. All rights reserved.": show that notice, and confirm with ECCC that public redistribution is allowed before 1.0; if it is not, drop that station and keep St. John's West Climate. |
+| ECCC's licence terms | Show its standard statement, "Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada", with a link to the licence, plus "Data Source: Environment and Climate Change Canada". No ECCC or Government of Canada logos, nothing implying endorsement. St. John's International data carries "Observational data provided by NAV CANADA. All rights reserved.": CYYT stays active and shows that notice wherever its data appears (ADR 0005). ECCC has been asked whether public display is allowed; if it is not, set `Stations__IncludeNavCanadaStations=false` (no migration) and keep St. John's West Climate. |
 | Someone treats the app as a navigation or safety tool | "Not for navigation or safety-of-life decisions" on every page, at the top of `/docs` and in the assistant's rules; windows report "inside / outside limits", never "go". |
 | Map tiles' terms (Phase 2) | Choose a provider whose terms cover a public hobby site, and show its attribution. |
 | CHS tide data reintroduced later by accident | Excluded by decision; noted in the source ADR so a future change has to overrule it explicitly. |
