@@ -1,5 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- contracts/openapi.v1.json: written by every Debug build, committed, and the source the web client is
+       generated from. Release builds (the Docker image) skip it. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <OpenApiGenerateDocumentsOnBuild>true</OpenApiGenerateDocumentsOnBuild>
+    <OpenApiDocumentsDirectory>$(BaseIntermediateOutputPath)openapi</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
+  <!-- The generator allows no dots in file names, so the contract is copied to its committed name. -->
+  <Target Name="CopyOpenApiContract" AfterTargets="GenerateOpenApiDocuments" Condition="'$(Configuration)' == 'Debug'">
+    <Copy SourceFiles="$(OpenApiDocumentsDirectory)/openapi.json"
+          DestinationFiles="$(MSBuildProjectDirectory)/../../../contracts/openapi.v1.json"
+          SkipUnchangedFiles="true" />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\HarbourWindow.Core\HarbourWindow.Core.csproj" />
     <ProjectReference Include="..\HarbourWindow.Infrastructure\HarbourWindow.Infrastructure.csproj" />
@@ -8,6 +23,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.4.3" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>

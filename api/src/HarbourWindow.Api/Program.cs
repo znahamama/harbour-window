@@ -29,6 +29,12 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     context.ProblemDetails.Instance ??= context.HttpContext.Request.Path);
 builder.Services.Configure<OriginVerifyOptions>(builder.Configuration.GetSection(OriginVerifyOptions.SectionName));
 
+// The web defaults read numbers from JSON strings too, which makes the OpenAPI document type every number
+// as "number | string". The API reads no JSON bodies and always writes numbers, so strict handling only
+// tightens the contract that the web client is generated from.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
+
 // The worker's database (ConnectionStrings:Default, Neon's direct endpoint). Read lazily: registering it
 // opens no connection, and no request path resolves it, because reads are served from memory.
 builder.Services.AddHarbourWindowDatabase();

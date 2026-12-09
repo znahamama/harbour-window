@@ -504,7 +504,8 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
 8. **Container.** Multi-stage Dockerfile for `linux/arm64`, non-root user, port 8080, and a `--healthcheck` mode that exits 0 only when the process is up and the cache has warmed once.
 9. **Frontend.**
    - Vite `react-ts` template, TypeScript pinned to `~6.0.3`, Tailwind, the generated client committed to the repo.
-   - **Overview page:** a card per station with freshness badge, latest values (wind in knots), and "Updated 4:56 PM NST". A station with a `notice` shows it on its card (St. John's International: NAV CANADA's notice).
+   - Debug API builds write `contracts/openapi.v1.json`; an integration test fails when it drifts from the served document, and `npm run generate:api` regenerates the client from it ([ADR 0009](decisions/0009-web-overview.md)). The dev server proxies `/v1` to the CloudFront URL.
+   - **Overview page:** a card per station with freshness badge, latest values (wind in knots), and "Updated 4:56 PM NST". A station with a `notice` shows it on its card (St. John's International: NAV CANADA's notice). A variable the station lists but `/latest` lacks, or that stopped well before the station's newest reading, shows "No recent data" (Holyrood Buoy 2's water temperature and current).
    - **Station page:** 7-day ECharts lines for 4 variables, breaks where data is missing, a banner for `stale` or `offline`, and the station's `notice` when it has one. Direction labels follow each variable's `direction` ("from" / "toward"). Requests snap `from`/`to` to whole hours.
    - **Every page:** footer with attributions from `/v1/sources` and a fixed "Not for navigation" notice.
    - Format times with a pinned locale, time and zone label separately: `en-US` renders the zone as "GMT-3:30", while `en-CA` gives "NST"/"NDT".

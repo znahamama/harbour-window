@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using HarbourWindow.Core.Observations;
 using HarbourWindow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -316,6 +317,34 @@ public sealed class EndpointTests : IDisposable
             paths);
         Assert.Equal(HttpStatusCode.OK, docs.StatusCode);
         Assert.Equal("text/html", docs.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task The_committed_contract_matches_the_served_document_and_types_numbers_strictly()
+    {
+        using var client = _factory.CreateVerifiedClient();
+        var served = JsonNode.Parse(await client.GetStringAsync(new Uri("/openapi/v1.json", UriKind.Relative), Ct));
+        var committed = JsonNode.Parse(await File.ReadAllTextAsync(CommittedContractPath(), Ct));
+
+        // A Debug build rewrites contracts/openapi.v1.json; if this fails, rebuild, commit the contract and
+        // regenerate the web client (npm run generate:api in web/).
+        Assert.True(JsonNode.DeepEquals(served, committed), "contracts/openapi.v1.json is out of date.");
+        var value = served!["components"]!["schemas"]!["LatestValue"]!["properties"]!["value"]!;
+        Assert.Equal("number", value["type"]!.GetValue<string>());
+    }
+
+    private static string CommittedContractPath()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "contracts", "openapi.v1.json");
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new FileNotFoundException("contracts/openapi.v1.json not found above the test output directory.");
     }
 
     [Fact]

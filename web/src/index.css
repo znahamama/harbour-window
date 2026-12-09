@@ -1,0 +1,67 @@
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-500.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+@import 'tailwindcss';
+
+/*
+  A nautical chart, not a dashboard template: buff chart paper, harbour-navy ink, shallow-water tints,
+  and navigation-light colours for freshness (starboard green, amber, port red).
+*/
+@theme {
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-condensed: 'IBM Plex Sans Condensed', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f3efe6;
+  --color-chart: #fbf9f4;
+  --color-rule: #ddd5c4;
+  --color-ink: #0e2a3b;
+  --color-ink-soft: #4a6272;
+  --color-ink-faint: #7d8f99;
+  --color-harbour: #12344a;
+  --color-harbour-deep: #0b2333;
+  --color-shoal: #dce9ee;
+  --color-sounding: #1f5f7a;
+
+  --color-live: #23704f;
+  --color-live-wash: #e1efe6;
+  --color-stale: #9a6512;
+  --color-stale-wash: #f6ead2;
+  --color-offline: #a63a33;
+  --color-offline-wash: #f5e0dc;
+  --color-unknown: #5f6b73;
+  --color-unknown-wash: #e7e9ea;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-harbour-deep);
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sounding);
+    outline-offset: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Faint depth contours behind the header, like soundings on a chart. Decorative only. */
+@utility contours {
+  background-image:
+    radial-gradient(ellipse 120% 90% at 85% 120%, transparent 38%, rgb(255 255 255 / 0.06) 38.4%, transparent 38.8%),
+    radial-gradient(ellipse 120% 90% at 85% 120%, transparent 50%, rgb(255 255 255 / 0.05) 50.4%, transparent 50.8%),
+    radial-gradient(ellipse 120% 90% at 85% 120%, transparent 62%, rgb(255 255 255 / 0.04) 62.4%, transparent 62.8%),
+    radial-gradient(ellipse 120% 90% at 85% 120%, transparent 74%, rgb(255 255 255 / 0.035) 74.4%, transparent 74.8%);
+}
