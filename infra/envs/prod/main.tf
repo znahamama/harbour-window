@@ -55,8 +55,6 @@ module "static_site" {
     aws.us_east_1 = aws.us_east_1
   }
 
-  name                  = local.name
-  api_domain_name       = module.http_api.api_domain_name
-  api_cache_policy_name = var.api_cache_policy_name
-  flat_rate_plan_tier   = var.flat_rate_plan_tier
+  name            = local.name
+  api_domain_name = module.http_api.api_domain_name
 }

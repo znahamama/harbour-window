@@ -1,8 +1,8 @@
 # Infrastructure
 
-Terraform for Harbour Window. Everything is in **us-east-2**, except the CloudFront-scoped
-pieces (WAF web ACL, flat-rate plan subscription, and later the ACM certificate), which use the
-`aws.us_east_1` provider alias.
+Terraform for Harbour Window. Everything is in **us-east-2**. The `aws.us_east_1` provider alias
+is kept for the one CloudFront-scoped piece still to come, the ACM certificate for a custom
+domain. There is no WAF and no flat-rate plan: see `docs/decisions/0002-cloudfront-edge.md`.
 
 ```
 bootstrap/       state bucket, GitHub OIDC roles (plan, deploy), AWS Budgets. Applied once, by hand.
@@ -12,7 +12,7 @@ modules/
   ecr/           API image repository, keep-last-5 lifecycle rule
   ecs_service/   cluster, Cloud Map namespace + SRV service, task definition, Fargate service
   http_api/      HTTP API, VPC link, Cloud Map integration, ANY /v1/{proxy+}, stage throttling
-  static_site/   S3 site bucket, CloudFront (site + /v1/*), WAF rate rule, flat-rate Free plan
+  static_site/   S3 site bucket, CloudFront pay-as-you-go (site + /v1/*), custom /v1 cache policy
 scripts/
   sync-origin-verify.sh   copies the origin-verify secret from SSM into CloudFront
 ```
@@ -103,14 +103,12 @@ aws cloudfront wait distribution-deployed --id "$(terraform output -raw distribu
    header arrived.
 2. **No bypass.** `curl -i "$(terraform output -raw execute_api_endpoint)/v1/hello"` returns
    `403` with `content-type: application/problem+json`.
-3. **The managed policies work on the Free plan.** The `/v1/*` behaviour uses
-   `UseOriginCacheControlHeaders-QueryStrings` (cache) and `Managed-AllViewerExceptHostHeader`
-   (origin request). Risk to check: that cache policy puts the `Host` header in the cache key,
-   and CloudFront always forwards cache-key headers to the origin, so API Gateway may receive
-   the CloudFront host name. If step 1 returns a 403 or 404 that is **not**
-   `application/problem+json` (for example `{"message":"Not Found"}` from API Gateway), that is
-   the cause: re-plan with `-var api_cache_policy_name=Managed-CachingDisabled` and record the
-   result in an ADR. Also confirm the subscription in the CloudFront console (Pricing plan: Free).
+3. **The `/v1/*` policies.** The behaviour uses the custom `harbour-window-api` cache policy
+   (no headers in the key, so `Host` is not forwarded) and `Managed-AllViewerExceptHostHeader`
+   (origin request). A 403 or 404 from step 1 that is **not** `application/problem+json`
+   (for example `{"message":"Forbidden"}`) means API Gateway received the wrong `Host`: see
+   ADR 0002. Request a cacheable URL twice: `X-Cache` should go from `Miss from cloudfront` to
+   `Hit from cloudfront`.
 4. **Cloud Map registers the task only after its health check passes.** Force a new deployment
    and watch both sides:
 

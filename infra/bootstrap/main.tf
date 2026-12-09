@@ -173,7 +173,7 @@ resource "aws_iam_policy" "deploy_core" {
 
 resource "aws_iam_policy" "deploy_network_edge" {
   name        = "harbour-window-deploy-network-edge"
-  description = "Create and change Harbour Window VPC, API Gateway, Cloud Map, CloudFront, WAF."
+  description = "Create and change Harbour Window VPC, API Gateway, Cloud Map, CloudFront."
   policy      = data.aws_iam_policy_document.deploy_network_edge.json
 }
 

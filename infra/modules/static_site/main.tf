@@ -1,8 +1,9 @@
-# The edge: one CloudFront distribution on the flat-rate Free plan, serving the private S3
-# site bucket by default and /v1/* from API Gateway, with a WAF rate rule in front.
+# The edge: one CloudFront distribution on pay-as-you-go pricing, serving the private S3 site
+# bucket by default and /v1/* from API Gateway. No WAF and no flat-rate plan: see
+# docs/decisions/0002-cloudfront-edge.md.
 #
-# CloudFront-scoped resources (the WAF web ACL and the pricing plan subscription) live in
-# us-east-1 through the aws.us_east_1 provider alias. Nothing else does.
+# The aws.us_east_1 provider alias is kept for CloudFront-scoped resources (the ACM certificate
+# for a custom domain, decision 4). Nothing in this module uses it today.
 
 data "aws_caller_identity" "current" {}
 
@@ -92,65 +93,38 @@ resource "aws_s3_bucket_policy" "site" {
 }
 
 # ---------------------------------------------------------------------------
-# WAF (us-east-1): one rate-based rule, 500 requests per 5 minutes per IP → 429
-# ---------------------------------------------------------------------------
-
-resource "aws_wafv2_web_acl" "this" {
-  provider = aws.us_east_1
-
-  name        = "${var.name}-edge"
-  description = "Harbour Window edge: per-IP rate limit"
-  scope       = "CLOUDFRONT"
-
-  default_action {
-    allow {}
-  }
-
-  rule {
-    name     = "rate-limit-per-ip"
-    priority = 0
-
-    action {
-      block {
-        custom_response {
-          response_code = 429
-        }
-      }
-    }
-
-    statement {
-      rate_based_statement {
-        limit                 = var.rate_limit_per_5_minutes
-        evaluation_window_sec = 300
-        aggregate_key_type    = "IP"
-      }
-    }
-
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-rate-limit-per-ip"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  visibility_config {
-    cloudwatch_metrics_enabled = true
-    metric_name                = "${var.name}-edge"
-    sampled_requests_enabled   = true
-  }
-}
-
-# ---------------------------------------------------------------------------
 # CloudFront
-# The Free flat-rate plan allows only AWS managed cache and origin request policies.
 # ---------------------------------------------------------------------------
 
 data "aws_cloudfront_cache_policy" "site" {
   name = "Managed-CachingOptimized"
 }
 
-data "aws_cloudfront_cache_policy" "api" {
-  name = var.api_cache_policy_name
+# /v1/*: the API's Cache-Control headers decide what is cached (default TTL 0, so nothing is
+# cached unless the API says so). Query strings are in the key; no headers, so Host is not
+# forwarded (the managed UseOriginCacheControlHeaders-QueryStrings policy keys on Host, and
+# API Gateway rejects CloudFront's host name with 403).
+resource "aws_cloudfront_cache_policy" "api" {
+  name        = "${var.name}-api"
+  comment     = "Harbour Window /v1: honour origin Cache-Control, key on all query strings"
+  min_ttl     = 0
+  default_ttl = 0
+  max_ttl     = 86400
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    enable_accept_encoding_gzip   = true
+    enable_accept_encoding_brotli = true
+
+    cookies_config {
+      cookie_behavior = "none"
+    }
+    headers_config {
+      header_behavior = "none"
+    }
+    query_strings_config {
+      query_string_behavior = "all"
+    }
+  }
 }
 
 data "aws_cloudfront_origin_request_policy" "api" {
@@ -163,7 +137,6 @@ resource "aws_cloudfront_distribution" "this" {
   default_root_object = "index.html"
   is_ipv6_enabled     = true
   http_version        = "http2and3"
-  web_acl_id          = aws_wafv2_web_acl.this.arn
 
   origin {
     origin_id                = local.s3_origin_id
@@ -207,7 +180,7 @@ resource "aws_cloudfront_distribution" "this" {
     viewer_protocol_policy   = "redirect-to-https"
     allowed_methods          = ["GET", "HEAD", "OPTIONS"]
     cached_methods           = ["GET", "HEAD"]
-    cache_policy_id          = data.aws_cloudfront_cache_policy.api.id
+    cache_policy_id          = aws_cloudfront_cache_policy.api.id
     origin_request_policy_id = data.aws_cloudfront_origin_request_policy.api.id
     compress                 = true
   }
@@ -227,21 +200,4 @@ resource "aws_cloudfront_distribution" "this" {
     # an origin later: comment this out for one apply, then run the sync script again.
     ignore_changes = [origin]
   }
-}
-
-# ---------------------------------------------------------------------------
-# Flat-rate Free plan: covers exactly one distribution and one web ACL.
-# ---------------------------------------------------------------------------
-
-resource "aws_pricingplanmanager_subscription" "this" {
-  count    = var.flat_rate_plan_tier == null ? 0 : 1
-  provider = aws.us_east_1
-
-  plan_family = "CloudFront"
-  plan_tier   = var.flat_rate_plan_tier
-
-  resource_arns = [
-    aws_cloudfront_distribution.this.arn,
-    aws_wafv2_web_acl.this.arn,
-  ]
 }

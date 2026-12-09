@@ -49,10 +49,13 @@ resource "aws_service_discovery_service" "api" {
     }
   }
 
-  # Lets ECS report the container health check result to Cloud Map. The provider marks this
-  # block deprecated (its failure_threshold is always 1), but it is still how ECS-managed
-  # custom health status is enabled; the spike confirms the registration timing.
-  health_check_custom_config {}
+  # Lets ECS report the container health check result to Cloud Map, so a task is discoverable
+  # only once it is healthy. The provider marks this block deprecated, and AWS always uses 1 for
+  # failure_threshold, but provider 6.75 drops an empty block and creates the service without
+  # it (week-1 spike, check 4), so the value is set explicitly.
+  health_check_custom_config {
+    failure_threshold = 1
+  }
 
   force_destroy = true
 }

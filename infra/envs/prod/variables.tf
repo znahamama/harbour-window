@@ -17,15 +17,3 @@ variable "ssm_parameter_names" {
     error_message = "Harbour Window parameters must live under /harbour-window/."
   }
 }
-
-variable "api_cache_policy_name" {
-  description = "AWS managed cache policy for /v1/* (see modules/static_site)."
-  type        = string
-  default     = "UseOriginCacheControlHeaders-QueryStrings"
-}
-
-variable "flat_rate_plan_tier" {
-  description = "CloudFront flat-rate plan tier; null for pay-as-you-go."
-  type        = string
-  default     = "FREE"
-}

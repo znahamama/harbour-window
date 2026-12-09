@@ -34,8 +34,8 @@ These eight answers change what you build first. Write them into `docs/decisions
 
 1. **When do your GTI applications close?** Answered: they arrive from December through January. Phase 1.0 should be live by the first week of January.
 2. **Is the repo public?** The repo exists; make it public before 1.0 goes on applications, so reviewers can read the code.
-3. **AWS account.** Answered: created about a month ago (after July 15, 2025, so Free Tier credits rather than 12-month allowances), and it allows only **us-east-2**. Checked Dec 8: the account is on the paid plan (about US$160 of credits left), so CloudFront's flat-rate Free plan is available, and WAF and ACM calls in us-east-1 succeed, so the CloudFront-scoped pieces can live there.
-4. **Custom domain or not?** It decides the TLS certificate, whether a Route 53 zone is attached to the CloudFront plan, and the URL on your resume.
+3. **AWS account.** Answered: created about a month ago (after July 15, 2025, so Free Tier credits rather than 12-month allowances), and it allows only **us-east-2**. Checked Dec 8: the account is on the paid plan (about US$160 of credits left), which looked like CloudFront's flat-rate Free plan was available, but the spike found an organization SCP that denies the subscription (ADR 0002); WAF and ACM calls in us-east-1 succeed, so the CloudFront-scoped pieces can live there.
+4. **Custom domain or not?** It decides the TLS certificate, whether a Route 53 zone is needed (about $0.50/month; the flat-rate plan would have included DNS), and the URL on your resume.
 5. **Day-one checks.** Run Dec 8, including requests 4–7 against SmartAtlantic's server; results are in the Day-one checks section and `docs/decisions/0001-data-sources.md`.
 6. **If Neon's compute budget runs out anyway, which do you accept?** Writes paused until the next billing period, or a switch to Neon Launch for about US$7 that month.
 7. **Who is the real user for operating windows?** Ask someone at the Marine Institute's SmartBay team for one real set of limits for a Holyrood operation.
@@ -49,13 +49,13 @@ One monorepo, three deployables: a static React site and the API behind one Clou
 
 Every request enters through CloudFront: static files come from S3, and `/v1/*` goes through API Gateway to the one Fargate task, which answers from memory. Only the worker, writing every 15 minutes, ever reaches Neon.
 
-**Edge.** One CloudFront distribution on the Free flat-rate plan, with two behaviours:
+**Edge.** One CloudFront distribution on pay-as-you-go pricing, with two behaviours ([ADR 0002](decisions/0002-cloudfront-edge.md): the organization's SCP blocks the flat-rate plans):
 
 - **Default:** the private S3 bucket, through origin access control.
-- **`/v1/*`:** API Gateway. Use an AWS managed cache policy that honours the API's `Cache-Control` headers and includes query strings in the cache key, plus the managed `AllViewerExceptHostHeader` origin request policy. The Free plan allows 5 behaviours but only AWS managed policies, not custom ones, so confirm the exact policy names in the week-1 spike.
-- **Rate limiting at the edge:** a WAF rate-based rule (included in the Free plan) blocks any single IP sending more than 500 requests in 5 minutes. CloudFront sees the real client IP. An in-app limiter would only ever see the VPC link's private address, which would put every visitor in one shared bucket.
+- **`/v1/*`:** API Gateway, with a custom cache policy (`harbour-window-api`: TTL min 0, default 0, max 86400; all query strings in the key; no headers or cookies; gzip and brotli) plus the managed `AllViewerExceptHostHeader` origin request policy. CloudFront caches only what the API's `Cache-Control` headers allow. The policy must not key on `Host`: CloudFront forwards cache-key headers to the origin, and API Gateway rejects CloudFront's host name with `403` (found in the week-1 spike with the managed `UseOriginCacheControlHeaders-QueryStrings` policy).
+- **Rate limiting:** no WAF (on pay-as-you-go it would cost about $6/month plus requests). CloudFront caching absorbs repeated reads, and API Gateway stage throttling (20 requests/second, burst 50) caps what reaches the task. The throttle is global, not per IP: one client hammering uncached URLs can push everyone into `429`s. An in-app limiter would not help, because behind the VPC link every request appears to come from the same private address.
 - **Same origin:** the site and the API share one hostname, so there is no CORS to configure.
-- **No bypass:** CloudFront adds a secret `X-Origin-Verify` header to `/v1/*` requests, and the API rejects any request without it. Calling the `execute-api` URL directly therefore gets `403` instead of skipping the WAF. The secret lives in SSM.
+- **No bypass:** CloudFront adds a secret `X-Origin-Verify` header to `/v1/*` requests, and the API rejects any request without it. Calling the `execute-api` URL directly therefore gets `403` instead of skipping CloudFront's caching. The secret lives in SSM.
 
 **API Gateway to the task, with no load balancer.** A single Fargate task in a public subnet gets a new public IP on every deploy, so nothing can point at it directly. API Gateway HTTP API reaches it privately through a VPC link and AWS Cloud Map service discovery, which API Gateway supports as a private integration target (ECS must register SRV records). This replaces an ALB at a fraction of the cost. Two limits come with it and shape later phases:
 
@@ -155,8 +155,8 @@ Expect about **US$13–14 per month** in us-east-2 (the prices below are AWS's N
 | API Gateway HTTP API | under 300k requests reaching it (CloudFront absorbs repeats) | ≤ $0.30 | $1.00 per million. Accounts opened before July 15, 2025 get 1M free per month for 12 months; newer accounts get Free Tier credits instead ([API Gateway pricing](https://aws.amazon.com/api-gateway/pricing/)) |
 | Cloud Map | 1 registered task, private DNS namespace | \~$0.60 | $0.10 per registered resource + $0.50 hosted zone + $1 per million lookups ([Cloud Map pricing](https://aws.amazon.com/cloud-map/pricing/)) |
 | VPC link for HTTP API | 1 | $0 (not verified) | Confirm in the AWS Pricing Calculator before applying Terraform. |
-| CloudFront + WAF | Flat-rate **Free plan**, one distribution for site and API | $0 | 1M requests and 100 GB a month with no overage charges; includes the WAF web ACL (5 rules, IP rate limiting), TLS certificate and Route 53 DNS. Not available while the account is on the AWS Free Tier; use pay-as-you-go until then ([plan details](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)) |
-| S3, ECR | Static site; last 5 images kept by lifecycle rule | \~$0.10 | Storage only, well under 1 GB each; the CloudFront plan includes 5 GB of S3 credits |
+| CloudFront | Pay-as-you-go, one distribution for site and API, no WAF | $0 | Always Free tier: 1 TB out and 10M requests a month; then $0.085/GB and $0.01 per 10,000 HTTPS requests (US). No overage cap. The flat-rate plans are blocked by an organization SCP; a WAF web ACL with one rate rule would add about $6/month plus $0.60 per million requests ([ADR 0002](decisions/0002-cloudfront-edge.md), [CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/), [WAF pricing](https://aws.amazon.com/waf/pricing/)) |
+| S3, ECR | Static site; last 5 images kept by lifecycle rule | \~$0.10 | Storage only, well under 1 GB each |
 | CloudWatch | Logs at Info level, 14-day retention, ≤ 10 alarms | $0 | Free tier: 5 GB of logs and 10 alarm metrics per month ([CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/)) |
 | Secrets | SSM Parameter Store standard parameters | $0 (not verified) | Avoid Secrets Manager, which charges per secret. |
 | Neon Postgres | Free plan, compute pinned at 0.25 CU | $0 | 100 CU-hours and 1 GB storage per project ([Neon pricing](https://neon.com/pricing)) |
@@ -191,7 +191,7 @@ If the budget runs out anyway, the site keeps working from memory and the worker
 | Public IPv4 addresses | $3.65/month each, idle or not | Release any Elastic IP you create while experimenting. |
 | CloudWatch Logs | Log groups never expire by default; Debug-level request logging adds up past the 5 GB free tier | Terraform sets 14-day retention; log at Info; keep Container Insights off. |
 | Neon egress | Free plan includes 5 GB/month; going over suspends compute like CU-hours do | Only the worker and the startup warm-up read from Neon. |
-| CloudFront plan eligibility | Accounts on the AWS Free Tier cannot use flat-rate plans | Check before the spike; pay-as-you-go at this traffic is small, but verify in the calculator. |
+| CloudFront pay-as-you-go has no ceiling | Every request above 10M a month is billed ($0.01 per 10,000), and API Gateway bills everything that passes the throttle: one client at the 20 requests/second limit all month is about $52 at API Gateway plus about $42 at CloudFront | Budget alerts at $15 and $25. If it happens, add the WAF rate rule back (ADR 0002) or block the client with a CloudFront Function. |
 | Anthropic API (Phase 4) | Pay per token | Sign-in only, a pinned model, a per-run token cap and a monthly spending cap. |
 
 Set an AWS Budget alert at $15 and $25 per month, emailed to you, on day one.
@@ -328,7 +328,7 @@ Six read-only endpoints under `/v1`, all JSON, all timestamps in UTC, all served
 - **Identifiers:** stations and variables use stable lowercase codes, never database ids.
 - **Attribution travels with the data:** `/latest` and `/observations` include a `source` object (attribution text and licence URL), and every `/v1` response sends `Link: </v1/sources>; rel="license"`. The "Not for navigation or safety-of-life decisions" notice is in the OpenAPI description, so it appears at the top of `/docs`.
 - **Caching at the edge:** CloudFront caches `/v1/*` according to the API's headers. `/stations` and `/latest` send `Cache-Control: public, max-age=60`. An `/observations` range that ends more than 3 hours ago cannot change any more (the worker's overlap window is 2 hours), so it sends `max-age=86400`; anything newer sends `max-age=60`. To make cache keys repeat, `from` and `to` must be whole UTC hours.
-- **Rate limiting:** at the edge, by the WAF rule (500 requests per 5 minutes per IP), with API Gateway stage throttling as a backstop on the bill. The API has no per-IP limiter in Phase 1, because behind the VPC link every request appears to come from the same private address. Over the limit: `429`.
+- **Rate limiting:** API Gateway stage throttling (20 requests/second, burst 50, across all clients), behind CloudFront caching. There is no per-IP limit in Phase 1: no WAF (ADR 0002), and an in-app limiter would see only the VPC link's private address. Over the limit: `429`.
 - **CORS:** none needed; the site and the API share one origin.
 - **Errors:** RFC 9457 problem details (`application/problem+json`), always with a `traceId`.
 
@@ -463,7 +463,7 @@ Pagination is keyset, not offset: the cursor holds the last `observed_at` return
 | `400` | bad parameter, bad cursor, `from` after `to`, non-hour timestamps, `from` older than 31 days, unknown variable for this station |
 | `403` | request did not come through CloudFront (missing origin-verify header) |
 | `404` | unknown station code |
-| `429` | WAF rate limit or API Gateway throttling |
+| `429` | API Gateway throttling |
 | `500` | anything else; the body never includes a stack trace |
 
 ## Phase 1: live data, API, dashboard
@@ -473,7 +473,7 @@ Phase 1.0 ships 2 buoys and 2 ECCC weather stations through the `/v1` API to a d
 ### Week 1: two spikes
 
 1. **Data spike.** Done Dec 8: every day-one check ran, including requests 1 (both ECCC stations) and 4–7 against SmartAtlantic's server. Responses are test fixtures in `api/tests/fixtures/`, including ERDDAP's empty-result response; results are in `docs/decisions/0001-data-sources.md`.
-2. **Infrastructure spike.** Deploy a hello-world ASP.NET Core container (with its `--healthcheck` mode) through the real Terraform path: CloudFront → API Gateway → VPC link → Cloud Map → Fargate. Confirm four things: the managed cache and origin request policies available on the Free plan, that the origin custom header reaches the task, that Cloud Map registers the task only after its health check passes, and the monthly cost in the AWS Pricing Calculator. Keep the result as the Terraform skeleton.
+2. **Infrastructure spike.** Deploy a hello-world ASP.NET Core container (with its `--healthcheck` mode) through the real Terraform path: CloudFront → API Gateway → VPC link → Cloud Map → Fargate. Confirm four things: the cache and origin request policies for `/v1/*` (the spike moved to a custom cache policy on pay-as-you-go, ADR 0002), that the origin custom header reaches the task, that Cloud Map registers the task only after its health check passes, and the monthly cost in the AWS Pricing Calculator. Keep the result as the Terraform skeleton.
 
 ### Tasks in build order (1.0)
 
@@ -501,7 +501,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
    - **Station page:** 7-day ECharts lines for 4 variables, breaks where data is missing, a banner for `stale` or `offline`. Requests snap `from`/`to` to whole hours.
    - **Every page:** footer with attributions from `/v1/sources` and a fixed "Not for navigation" notice.
    - Format times with a pinned locale, time and zone label separately: `en-US` renders the zone as "GMT-3:30", while `en-CA` gives "NST"/"NDT".
-10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront Free plan (two behaviours, WAF rate rule, origin custom header) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted".
+10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (two behaviours, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted".
 11. **CI/CD.** `ci.yml` (build, unit, integration and frontend tests), `deploy-api.yml` (the migration step reads the owner connection string from SSM through OIDC), `deploy-web.yml`, `infra.yml`.
 12. **Ship 1.0.** Run 48 hours with no failed alarms, write the README, record the demo, and put the link on applications.
 
@@ -559,7 +559,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
 
 - Built and deployed a public, versioned REST API in C#/ASP.NET Core (.NET 10) serving live Newfoundland buoy and weather observations, with OpenAPI documentation, signed keyset pagination and RFC 9457 error responses.
 - Designed ingestion for unreliable ocean sensors: unit-checked adapters, idempotent PostgreSQL upserts and per-station freshness states, so the API and UI stay correct when buoys go offline or the database is unreachable.
-- Served every public read from an in-memory 31-day window behind CloudFront and AWS WAF, so anonymous traffic never reaches the database and the system runs 24/7 for about US$14/month.
+- Served every public read from an in-memory 31-day window behind CloudFront, so anonymous traffic never reaches the database and the system runs 24/7 for about US$14/month.
 - Built a React + TypeScript dashboard (Vite, TanStack Query, ECharts) on a client generated from the API's OpenAPI contract; provisioned AWS in Terraform (ECS Fargate, API Gateway, CloudFront) with GitHub Actions OIDC deploys; wrote \[N\] xUnit and Testcontainers tests.
 
 ## Phase 2: more sources and sensor quality control
@@ -804,7 +804,8 @@ The two most likely problems are buoy feeds going dark in winter and scope creep
 
 | Risk | Fallback |
 | --- | --- |
-| Someone bypasses the WAF by calling the `execute-api` URL directly | The API returns `403` without CloudFront's origin-verify header. |
+| Someone bypasses CloudFront by calling the `execute-api` URL directly | The API returns `403` without CloudFront's origin-verify header. |
+| One client exhausts the global API Gateway throttle, so every visitor gets `429` | CloudFront serves cached reads regardless; the throttle protects the task and the bill. No per-IP limit without WAF: add the WAF rate rule back if it happens (ADR 0002). |
 | Server-side request forgery through user-supplied URLs | No user-supplied webhook URLs. If they are ever added: HTTPS only, resolve DNS and reject private, loopback and link-local ranges, no redirects, never store or show response bodies. |
 | Secrets leaking through Terraform state or GitHub | SSM values created outside Terraform; the workflow reads them through OIDC; separate owner and app database roles. |
 | Anonymous LLM abuse | The assistant is sign-in only, with per-user quotas and a monthly cap. |
@@ -825,7 +826,7 @@ The two most likely problems are buoy feeds going dark in winter and scope creep
 | --- | --- |
 | A visitor keeps Neon awake | Not possible by design: reads never open a database connection, enforced by a test. |
 | Neon CU-hours run out anyway | The site keeps serving from memory; decide in advance between waiting for next month and Neon Launch (\~$7). |
-| Someone floods the API | WAF rate rule at the edge, CloudFront caching, API Gateway stage throttling. |
+| Someone floods the API | CloudFront caching and API Gateway stage throttling cap what reaches the task, but not CloudFront's request charges (no WAF, no flat-rate ceiling). Budget alerts; add the WAF rate rule back if it happens (ADR 0002). |
 | A forgotten resource keeps billing (idle Elastic IP, test ALB, second task) | Everything in Terraform; AWS Budget alerts at $15 and $25; monthly `terraform plan` shows drift. |
 | Phase 4 LLM spend | Pinned model, per-run token cap, per-user quotas, monthly cap. |
 

@@ -59,8 +59,6 @@ data "aws_iam_policy_document" "read" {
       "logs:ListLogDeliveries",
       "logs:ListTagsForResource",
       "logs:ListTagsLogGroup",
-      "pricingplanmanager:Get*",
-      "pricingplanmanager:List*",
       "route53:GetHostedZone",
       "route53:ListHostedZones*",
       "route53:ListResourceRecordSets",
@@ -68,8 +66,6 @@ data "aws_iam_policy_document" "read" {
       "servicediscovery:Get*",
       "servicediscovery:List*",
       "ssm:DescribeParameters",
-      "wafv2:Get*",
-      "wafv2:List*",
     ]
     resources = ["*"]
   }
@@ -283,7 +279,7 @@ data "aws_iam_policy_document" "deploy_core" {
 }
 
 # ---------------------------------------------------------------------------
-# Deploy, part 2: network, API Gateway, Cloud Map, CloudFront, WAF, flat-rate plan.
+# Deploy, part 2: network, API Gateway, Cloud Map, CloudFront.
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "deploy_network_edge" {
@@ -392,15 +388,10 @@ data "aws_iam_policy_document" "deploy_network_edge" {
     resources = ["*"]
   }
 
+  # Cache policies cannot be tagged, and their ARNs end in a generated id.
   statement {
-    sid       = "WafOwnWebAcls"
-    actions   = ["wafv2:CreateWebACL", "wafv2:UpdateWebACL", "wafv2:DeleteWebACL", "wafv2:TagResource", "wafv2:UntagResource", "wafv2:PutLoggingConfiguration", "wafv2:DeleteLoggingConfiguration"]
-    resources = ["${local.arn_prefix}:wafv2:us-east-1:${local.account_id}:global/webacl/${local.name}-*/*"]
-  }
-
-  statement {
-    sid       = "CloudFrontFlatRatePlan"
-    actions   = ["pricingplanmanager:*"]
+    sid       = "CloudFrontCachePolicy"
+    actions   = ["cloudfront:CreateCachePolicy", "cloudfront:UpdateCachePolicy", "cloudfront:DeleteCachePolicy"]
     resources = ["*"]
   }
 }

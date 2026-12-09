@@ -4,7 +4,7 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 6.75" # >= 6.69 for aws_pricingplanmanager_subscription
+      version = "~> 6.75"
     }
   }
 
@@ -34,7 +34,7 @@ provider "aws" {
   }
 }
 
-# CloudFront-scoped resources only (WAF web ACL, ACM certificate, flat-rate plan subscription).
+# CloudFront-scoped resources only (the ACM certificate for a custom domain, decision 4).
 provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
