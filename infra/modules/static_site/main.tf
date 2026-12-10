@@ -2,8 +2,8 @@
 # bucket by default and /v1/* from API Gateway. No WAF and no flat-rate plan: see
 # docs/decisions/0002-cloudfront-edge.md.
 #
-# The aws.us_east_1 provider alias is kept for CloudFront-scoped resources (the ACM certificate
-# for a custom domain, decision 4). Nothing in this module uses it today.
+# The aws.us_east_1 provider alias is kept for CloudFront-scoped resources. Nothing uses it: there
+# is no custom domain and so no ACM certificate (docs/plan.md, decision 4).
 
 data "aws_caller_identity" "current" {}
 

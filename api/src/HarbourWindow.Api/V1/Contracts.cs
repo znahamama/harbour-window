@@ -6,16 +6,24 @@ namespace HarbourWindow.Api.V1;
 // System.Text.Json writes as ISO 8601 with "Z" ("2026-12-05T20:26:40Z") and OpenAPI describes as date-time.
 // Within v1, changes are additive only.
 
-/// <summary>Problem type URIs (RFC 9457 <c>type</c>).</summary>
+/// <summary>
+/// Problem type URIs (RFC 9457 <c>type</c>). They are relative references with the full path, as RFC 9457
+/// §3.1.1 recommends for relative types: resolved against the URL that was requested, each one opens its
+/// section of <c>/docs</c> (the "Errors" headings in <see cref="ApiDescription"/>, whose ids Scalar
+/// generates as <c>v1/description/{heading}</c>). No host is written here, so the site's address lives only
+/// in CloudFront.
+/// </summary>
 public static class ProblemTypes
 {
-    private const string Base = "https://harbourwindow.example/problems/";
+    public const string Base = "/docs#v1/description/";
 
     public const string InvalidParameter = Base + "invalid-parameter";
     public const string InvalidRange = Base + "invalid-range";
     public const string InvalidCursor = Base + "invalid-cursor";
     public const string UnknownStation = Base + "unknown-station";
     public const string WarmingUp = Base + "warming-up";
+
+    public static IReadOnlyList<string> All { get; } = [InvalidParameter, InvalidRange, InvalidCursor, UnknownStation, WarmingUp];
 }
 
 public sealed record Freshness(

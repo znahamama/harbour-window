@@ -1,8 +1,9 @@
 # Infrastructure
 
 Terraform for Harbour Window. Everything is in **us-east-2**. The `aws.us_east_1` provider alias
-is kept for the one CloudFront-scoped piece still to come, the ACM certificate for a custom
-domain. There is no WAF and no flat-rate plan: see `docs/decisions/0002-cloudfront-edge.md`.
+is kept for CloudFront-scoped resources, but nothing uses it: there is no custom domain, so no ACM
+certificate (`docs/plan.md`, decision 4). There is no WAF and no flat-rate plan: see
+`docs/decisions/0002-cloudfront-edge.md`.
 
 ```
 bootstrap/       state bucket, GitHub OIDC roles (plan, deploy), AWS Budgets. Applied once, by hand.

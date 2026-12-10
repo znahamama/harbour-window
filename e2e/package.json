@@ -7,7 +7,8 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "smoke": "playwright test"
+    "smoke": "playwright test",
+    "demo": "node demo/record-demo.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2"

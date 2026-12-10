@@ -36,3 +36,18 @@ test('overview lists the stations and a station page draws its charts', async ({
 
   expect(problems).toEqual([])
 })
+
+// A problem's `type` is a relative reference (RFC 9457) that should open its section of /docs. The ids
+// come from Scalar, so this catches an upgrade that renames them.
+test('a problem type resolves to its heading in the API docs', async ({ page, request }) => {
+  const url = '/v1/stations/nowhere'
+  const response = await request.get(url)
+  expect(response.status()).toBe(404)
+  const { type } = await response.json()
+  expect(type).toBe('/docs#v1/description/unknown-station')
+
+  await page.goto(new URL(type, response.url()).href)
+  const id = decodeURIComponent(new URL(page.url()).hash.slice(1))
+  await expect(page.locator(`h3[id="${id}"]`)).toBeVisible()
+  await expect(page.locator(`h3[id="${id}"]`)).toHaveText('unknown-station')
+})

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HarbourWindow.Api.V1;
 using HarbourWindow.Core.Observations;
 using HarbourWindow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -177,7 +178,7 @@ public sealed class EndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("https://harbourwindow.example/problems/invalid-range", json.GetProperty("type").GetString());
+        Assert.Equal("/docs#v1/description/invalid-range", json.GetProperty("type").GetString());
         Assert.Equal("Invalid time range", json.GetProperty("title").GetString());
         Assert.Equal(400, json.GetProperty("status").GetInt32());
         Assert.Equal(
@@ -214,7 +215,7 @@ public sealed class EndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("https://harbourwindow.example/problems/unknown-station", json.GetProperty("type").GetString());
+        Assert.Equal("/docs#v1/description/unknown-station", json.GetProperty("type").GetString());
         Assert.True(json.TryGetProperty("traceId", out _));
     }
 
@@ -317,6 +318,23 @@ public sealed class EndpointTests : IDisposable
             paths);
         Assert.Equal(HttpStatusCode.OK, docs.StatusCode);
         Assert.Equal("text/html", docs.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Every_problem_type_is_a_relative_link_to_its_heading_in_the_docs()
+    {
+        using var client = _factory.CreateVerifiedClient();
+        var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json", Ct);
+        var description = document.GetProperty("info").GetProperty("description").GetString()!;
+
+        Assert.Equal(5, ProblemTypes.All.Count);
+        foreach (var type in ProblemTypes.All)
+        {
+            // Relative with the full path (RFC 9457 3.1.1): no host, so it resolves against whatever site served the error.
+            Assert.StartsWith("/docs#v1/description/", type, StringComparison.Ordinal);
+            var heading = type["/docs#v1/description/".Length..];
+            Assert.Contains($"\n### {heading}\n", description, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

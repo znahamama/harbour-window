@@ -35,7 +35,7 @@ These eight answers change what you build first. Write them into `docs/decisions
 1. **When do your GTI applications close?** Answered: they arrive from December through January. Phase 1.0 should be live by the first week of January.
 2. **Is the repo public?** The repo exists; make it public before 1.0 goes on applications, so reviewers can read the code.
 3. **AWS account.** Answered: created about a month ago (after July 15, 2025, so Free Tier credits rather than 12-month allowances), and it allows only **us-east-2**. Checked Dec 8: the account is on the paid plan (about US$160 of credits left), which looked like CloudFront's flat-rate Free plan was available, but the spike found an organization SCP that denies the subscription (ADR 0002); WAF and ACM calls in us-east-1 succeed, so the CloudFront-scoped pieces can live there.
-4. **Custom domain or not?** It decides the TLS certificate, whether a Route 53 zone is needed (about $0.50/month; the flat-rate plan would have included DNS), and the URL on your resume.
+4. **Custom domain or not?** Decided Dec 10: **no custom domain.** The site stays on its CloudFront URL, so the project stays at $0 out of pocket: no registration (US$14–17 a year on Route 53 for .ca, .com or .dev, all available when checked Dec 9), no hosted zone ($0.50/month) and no ACM certificate. Nothing in the code names the host: problem `type` URIs are relative (`/docs#v1/description/{type}`), and the README writes the address on one line, so adding a domain later means a certificate, an alias on the distribution and that one README line.
 5. **Day-one checks.** Run Dec 8, including requests 4–7 against SmartAtlantic's server; results are in the Day-one checks section and `docs/decisions/0001-data-sources.md`.
 6. **If Neon's compute budget runs out anyway, which do you accept?** Writes paused until the next billing period, or a switch to Neon Launch for about US$7 that month.
 7. **Who is the real user for operating windows?** Ask someone at the Marine Institute's SmartBay team for one real set of limits for a Holyrood operation.
@@ -145,7 +145,7 @@ Not pinned yet (check at the start of the phase that needs them): MapLibre GL JS
 
 ## Hosting and monthly cost
 
-Expect about **US$13–14 per month** in us-east-2 (the prices below are AWS's N. Virginia figures; Ohio is normally the same, so confirm in the calculator), plus roughly $1.50–2 a month if you buy a domain. The biggest cost risk is Neon's free compute budget. The design removes it by keeping every public read out of Neon: the API serves only data it holds in memory.
+Expect about **US$13–14 per month** in us-east-2 (the prices below are AWS's N. Virginia figures; Ohio is normally the same, so confirm in the calculator), with no domain to pay for (decision 4). The biggest cost risk is Neon's free compute budget. The design removes it by keeping every public read out of Neon: the API serves only data it holds in memory.
 
 ### Itemized estimate (730 hours, US East, USD)
 
@@ -161,7 +161,7 @@ Expect about **US$13–14 per month** in us-east-2 (the prices below are AWS's N
 | CloudWatch | Logs at Info level, 14-day retention, ≤ 10 alarms | $0 | Free tier: 5 GB of logs and 10 alarm metrics per month ([CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/)) |
 | Secrets | SSM Parameter Store standard parameters | $0 (not verified) | Avoid Secrets Manager, which charges per secret. |
 | Neon Postgres | Free plan, compute pinned at 0.25 CU | $0 | 100 CU-hours and 1 GB storage per project ([Neon pricing](https://neon.com/pricing)) |
-| **Total** |  | **≈ $13.20** | Add \~$1.50–2/month for a domain (not checked). |
+| **Total** |  | **≈ $13.20** | No custom domain (decision 4). |
 
 ### Neon compute: only the worker may wake it
 
@@ -455,7 +455,7 @@ Pagination is keyset, not offset: the cursor holds the last `observed_at` return
 
 ```json
 {
-  "type": "https://harbourwindow.example/problems/invalid-range",
+  "type": "/docs#v1/description/invalid-range",
   "title": "Invalid time range",
   "status": 400,
   "detail": "from 2026-10-01T00:00:00Z is more than 31 days ago; raw data is available from 2026-11-06T22:00:00Z.",
@@ -464,6 +464,8 @@ Pagination is keyset, not offset: the cursor holds the last `observed_at` return
   "errors": { "from": ["Must be within the last 31 days."] }
 }
 ```
+
+`type` is a relative URI reference with the full path, which RFC 9457 allows: resolved against the request's URL, it opens that problem type's section of `/docs`, and no host is written into the API.
 
 | Status | When |
 | --- | --- |
