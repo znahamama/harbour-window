@@ -1,0 +1,44 @@
+name: deploy-web
+
+# main, when the web app changes: infra/scripts/deploy-web.sh (lint, tests, build, upload with
+# cache headers, invalidate /index.html), then smoke-test.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "infra/scripts/deploy-web.sh"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and upload the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+      - run: infra/scripts/deploy-web.sh "${{ vars.SITE_BUCKET }}" "${{ vars.DISTRIBUTION_ID }}"
+
+  smoke:
+    needs: deploy
+    uses: ./.github/workflows/smoke.yml

@@ -510,7 +510,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
    - **Every page:** footer with attributions from `/v1/sources` and a fixed "Not for navigation" notice.
    - Format times with a pinned locale, time and zone label separately: `en-US` renders the zone as "GMT-3:30", while `en-CA` gives "NST"/"NDT".
 10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (behaviours for the site, `/v1/*` and the docs paths, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted" ([ADR 0011](decisions/0011-alarms.md)).
-11. **CI/CD.** `ci.yml` (build, unit, integration and frontend tests), `deploy-api.yml` (the migration step reads the owner connection string from SSM through OIDC), `deploy-web.yml`, `infra.yml`.
+11. **CI/CD.** `ci.yml` (build, unit, integration and frontend tests), `deploy-api.yml` (the migration step reads the owner connection string from SSM through OIDC), `deploy-web.yml`, `infra.yml` ([ADR 0012](decisions/0012-ci-cd.md)).
 12. **Ship 1.0.** Run 48 hours with no failed alarms, write the README, record the demo, and put the link on applications.
 
 ### Phase 1.1 (after 1.0 is on applications)

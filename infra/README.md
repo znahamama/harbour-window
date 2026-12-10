@@ -21,7 +21,25 @@ modules/
 scripts/
   sync-origin-verify.sh   copies the origin-verify secret from SSM into CloudFront
   deploy-web.sh           lint, test and build web/, upload to the site bucket, invalidate /index.html
+  live-image-tag.sh       the image tag the ECS service runs now (infra plans keep it)
+  check-image-only-plan.sh  fails unless a saved plan changes only the API task definition and service
 ```
+
+## CI/CD (GitHub Actions)
+
+See `docs/decisions/0012-ci-cd.md`. In short:
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `ci.yml` | every push and PR | API build, tests (Testcontainers) and contract drift; web client drift, lint, tests, build |
+| `deploy-api.yml` | `main`, `api/**` | tests → arm64 image (tag = 12-char SHA) → migration bundle against Neon → `terraform apply` of the new tag only → smoke |
+| `deploy-web.yml` | `main`, `web/**` | `scripts/deploy-web.sh` → smoke |
+| `infra.yml` | PRs and `main`, `infra/**` | PR: plan with the plan role, posted as a comment. `main`: plan and apply in the `prod` environment (owner approval), origin-verify sync → smoke |
+| `smoke.yml` | after each deploy, or by hand | the Playwright test in `e2e/` against `SITE_URL` |
+
+Repository variables: `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET`,
+`SITE_BUCKET`, `DISTRIBUTION_ID`, `SITE_URL`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`.
+Secret: `TF_VAR_alarm_email`. A change to bootstrap (the CI roles' policies) is still applied by hand.
 
 ## Alarms
 

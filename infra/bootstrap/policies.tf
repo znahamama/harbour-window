@@ -6,8 +6,8 @@
 # tag conditions. A few services (Cloud Map, Route 53 private zones created by Cloud Map,
 # API Gateway) offer neither in a usable form; those are noted inline.
 #
-# These policies are first exercised by CI in build-order task 11. The week-1 spike is
-# applied by hand with your own credentials.
+# CI (task 11) uses these roles; bootstrap itself is applied by hand, because the deploy role may
+# not change the CI roles.
 
 locals {
   arn_prefix = "arn:aws"
@@ -101,6 +101,25 @@ data "aws_iam_policy_document" "read" {
     sid       = "SsmTagsOfOwnParameters"
     actions   = ["ssm:ListTagsForResource"]
     resources = ["${local.arn_prefix}:ssm:${local.region}:${local.account_id}:parameter/${local.name}/*"]
+  }
+
+  statement {
+    sid = "SnsAndEventBridgeReadOwn"
+    actions = [
+      "sns:GetTopicAttributes", "sns:GetSubscriptionAttributes", "sns:ListSubscriptionsByTopic",
+      "sns:ListTagsForResource", "events:DescribeRule", "events:ListTargetsByRule", "events:ListTagsForResource",
+    ]
+    resources = [
+      "${local.arn_prefix}:sns:${local.region}:${local.account_id}:${local.name}-*",
+      "${local.arn_prefix}:events:${local.region}:${local.account_id}:rule/${local.name}-*",
+    ]
+  }
+
+  # GetSubscriptionAttributes is authorized against the subscription ARN (topic ARN plus an id).
+  statement {
+    sid       = "SnsReadOwnSubscriptions"
+    actions   = ["sns:GetSubscriptionAttributes"]
+    resources = ["${local.arn_prefix}:sns:${local.region}:${local.account_id}:${local.name}-*:*"]
   }
 
   statement {
@@ -236,13 +255,38 @@ data "aws_iam_policy_document" "deploy_core" {
     resources = ["*"]
   }
 
+  # /harbour-window/* for the app and access logs, /aws/events/harbour-window-* for the stopped-task
+  # events the restart alarm counts (EventBridge targets must live under /aws/events/).
   statement {
     sid     = "LogsOwnGroups"
     actions = ["logs:*"]
     resources = [
       "${local.arn_prefix}:logs:${local.region}:${local.account_id}:log-group:/${local.name}/*",
       "${local.arn_prefix}:logs:${local.region}:${local.account_id}:log-group:/${local.name}/*:*",
+      "${local.arn_prefix}:logs:${local.region}:${local.account_id}:log-group:/aws/events/${local.name}-*",
+      "${local.arn_prefix}:logs:${local.region}:${local.account_id}:log-group:/aws/events/${local.name}-*:*",
     ]
+  }
+
+  statement {
+    sid = "SnsOwnTopics"
+    actions = [
+      "sns:CreateTopic", "sns:DeleteTopic", "sns:SetTopicAttributes", "sns:Subscribe", "sns:Unsubscribe",
+      "sns:SetSubscriptionAttributes", "sns:TagResource", "sns:UntagResource",
+    ]
+    resources = [
+      "${local.arn_prefix}:sns:${local.region}:${local.account_id}:${local.name}-*",
+      "${local.arn_prefix}:sns:${local.region}:${local.account_id}:${local.name}-*:*",
+    ]
+  }
+
+  statement {
+    sid = "EventBridgeOwnRules"
+    actions = [
+      "events:PutRule", "events:DeleteRule", "events:EnableRule", "events:DisableRule", "events:PutTargets",
+      "events:RemoveTargets", "events:TagResource", "events:UntagResource",
+    ]
+    resources = ["${local.arn_prefix}:events:${local.region}:${local.account_id}:rule/${local.name}-*"]
   }
 
   # API Gateway HTTP API access logging goes through CloudWatch Logs vended-log delivery,
@@ -275,6 +319,14 @@ data "aws_iam_policy_document" "deploy_core" {
     sid       = "ReadOwnerConnectionStringForMigrations"
     actions   = ["ssm:GetParameter"]
     resources = ["${local.arn_prefix}:ssm:${local.region}:${local.account_id}:parameter/${local.name}/db/owner"]
+  }
+
+  # infra.yml runs scripts/sync-origin-verify.sh after every apply, which copies this value into
+  # CloudFront's origin header without printing it.
+  statement {
+    sid       = "ReadOriginVerifyForSync"
+    actions   = ["ssm:GetParameter"]
+    resources = ["${local.arn_prefix}:ssm:${local.region}:${local.account_id}:parameter/${local.name}/origin-verify"]
   }
 }
 
@@ -386,6 +438,16 @@ data "aws_iam_policy_document" "deploy_network_edge" {
     sid       = "CloudFrontOriginAccessControl"
     actions   = ["cloudfront:CreateOriginAccessControl", "cloudfront:UpdateOriginAccessControl", "cloudfront:DeleteOriginAccessControl"]
     resources = ["*"]
+  }
+
+  # CloudFront Functions (SPA routing) have name-based ARNs.
+  statement {
+    sid = "CloudFrontOwnFunctions"
+    actions = [
+      "cloudfront:CreateFunction", "cloudfront:UpdateFunction", "cloudfront:PublishFunction",
+      "cloudfront:DeleteFunction", "cloudfront:TestFunction",
+    ]
+    resources = ["${local.arn_prefix}:cloudfront::${local.account_id}:function/${local.name}-*"]
   }
 
   # Cache policies cannot be tagged, and their ARNs end in a generated id.

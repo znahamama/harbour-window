@@ -1,0 +1,111 @@
+name: deploy-api
+
+# main, when the API changes: test, build and push the arm64 image (tag = commit SHA), run the EF
+# Core migration bundle against Neon with the owner connection string from SSM, then move the ECS
+# service to the new image through Terraform and wait for a steady state, then smoke-test.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: API tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: api/global.json
+      - run: dotnet build
+      - run: git diff --exit-code -- ../contracts/
+      - run: dotnet test --no-build
+
+  deploy:
+    name: Image, migrations, ECS
+    needs: test
+    # Native arm64: GitHub's ARM runners are free for public repositories.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    # One Terraform run against prod at a time, shared with infra.yml's apply.
+    concurrency:
+      group: terraform-prod
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_VAR_alarm_email: ${{ secrets.TF_VAR_alarm_email }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: api/global.json
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Image tag
+        run: echo "TAG=${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+
+      - name: Build and push the arm64 image (tags are immutable; a re-run reuses it)
+        env:
+          REPO: ${{ vars.ECR_REPOSITORY }}
+        run: |
+          if aws ecr describe-images --repository-name "${REPO##*/}" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+            echo "Image $TAG already in ECR"
+            exit 0
+          fi
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
+          docker build --platform linux/arm64 -t "$REPO:$TAG" api
+          docker push "$REPO:$TAG"
+
+      - name: Build the migration bundle
+        working-directory: api
+        run: |
+          dotnet tool restore
+          dotnet ef migrations bundle --project src/HarbourWindow.Infrastructure \
+            --startup-project src/HarbourWindow.Infrastructure --configuration Release -o "$RUNNER_TEMP/efbundle"
+
+      # Additive migrations only (expand now, contract later), so they run before the new tasks start
+      # and the old ones keep working. The owner string is masked and lives only in this step.
+      - name: Apply migrations to Neon
+        run: |
+          HARBOURWINDOW_MIGRATIONS_CONNECTION="$(aws ssm get-parameter --name /harbour-window/db/owner \
+            --with-decryption --query Parameter.Value --output text)"
+          echo "::add-mask::$HARBOURWINDOW_MIGRATIONS_CONNECTION"
+          export HARBOURWINDOW_MIGRATIONS_CONNECTION
+          "$RUNNER_TEMP/efbundle"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - name: Plan the new image
+        working-directory: infra/envs/prod
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform plan -input=false -no-color -lock-timeout=10m -out=tfplan -var "image_tag=$TAG"
+          ../../scripts/check-image-only-plan.sh tfplan
+
+      - name: Roll out and wait for a steady state (circuit breaker rolls back a bad task)
+        working-directory: infra/envs/prod
+        run: terraform apply -input=false -no-color -lock-timeout=10m tfplan
+
+  smoke:
+    needs: deploy
+    uses: ./.github/workflows/smoke.yml

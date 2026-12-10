@@ -1,0 +1,15 @@
+{
+  "name": "harbour-window-e2e",
+  "private": true,
+  "type": "module",
+  "description": "The one Playwright smoke test, run against the live CloudFront URL after each deploy.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "smoke": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
