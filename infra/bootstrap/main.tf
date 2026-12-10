@@ -104,7 +104,7 @@ data "aws_iam_policy_document" "plan_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:*"]
+      values   = ["${var.github_oidc_subject_prefix}:*"]
     }
   }
 }
@@ -126,8 +126,8 @@ data "aws_iam_policy_document" "deploy_trust" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${var.github_repository}:ref:refs/heads/main",
-        "repo:${var.github_repository}:environment:prod",
+        "${var.github_oidc_subject_prefix}:ref:refs/heads/main",
+        "${var.github_oidc_subject_prefix}:environment:prod",
       ]
     }
   }

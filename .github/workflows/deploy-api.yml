@@ -75,8 +75,10 @@ jobs:
 
       - name: Build the migration bundle
         working-directory: api
+        # `dotnet ef` builds the project but does not restore it: restore first on a clean runner.
         run: |
           dotnet tool restore
+          dotnet restore src/HarbourWindow.Infrastructure
           dotnet ef migrations bundle --project src/HarbourWindow.Infrastructure \
             --startup-project src/HarbourWindow.Infrastructure --configuration Release -o "$RUNNER_TEMP/efbundle"
 

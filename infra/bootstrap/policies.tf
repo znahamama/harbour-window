@@ -122,6 +122,26 @@ data "aws_iam_policy_document" "read" {
     resources = ["${local.arn_prefix}:sns:${local.region}:${local.account_id}:${local.name}-*:*"]
   }
 
+  # envs/prod reads the AWS managed SSM key (data "aws_kms_alias" "ssm") to scope the task's
+  # kms:Decrypt. The provider calls ListAliases, which allows only "*" and returns alias names, then
+  # DescribeKey through the alias, which is limited here to that one alias. Neither decrypts anything.
+  statement {
+    sid       = "KmsListAliases"
+    actions   = ["kms:ListAliases"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid       = "KmsDescribeSsmManagedKey"
+    actions   = ["kms:DescribeKey"]
+    resources = ["${local.arn_prefix}:kms:${local.region}:${local.account_id}:key/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:RequestAlias"
+      values   = ["alias/aws/ssm"]
+    }
+  }
+
   statement {
     sid       = "BudgetsReadOwn"
     actions   = ["budgets:ViewBudget", "budgets:ListTagsForResource"]

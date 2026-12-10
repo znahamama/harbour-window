@@ -1,7 +1,18 @@
-variable "github_repository" {
-  description = "GitHub repository allowed to assume the CI roles, as owner/name."
+variable "github_oidc_subject_prefix" {
+  description = <<-EOT
+    The start of the GitHub OIDC token's sub claim for this repository. The repository uses GitHub's
+    immutable subject (actions/oidc/customization/sub: use_immutable_subject = true), which names the
+    owner and repository by name and id, so a deleted and re-created repository, or a new owner of
+    the name, cannot assume the roles. Check with:
+      gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
+  EOT
   type        = string
-  default     = "znahamama/harbour-window"
+  default     = "repo:znahamama@113527488/harbour-window@1487900504"
+
+  validation {
+    condition     = can(regex("^repo:[^/@]+@[0-9]+/[^/@]+@[0-9]+$", var.github_oidc_subject_prefix))
+    error_message = "Use the immutable form repo:<owner>@<owner-id>/<repo>@<repo-id>."
+  }
 }
 
 variable "budget_notification_emails" {
