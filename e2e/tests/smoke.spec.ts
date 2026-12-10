@@ -6,7 +6,11 @@ test('overview lists the stations and a station page draws its charts', async ({
   const problems: string[] = []
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`))
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`))
-  page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`))
+  page.on('requestfailed', (r) => {
+    // ERR_ABORTED is the page cancelling its own fetch: leaving the overview mid-load cancels the
+    // remaining station requests. Server failures still show as HTTP errors or other network errors.
+    if (r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`request failed: ${r.url()} ${r.failure()?.errorText}`)
+  })
   page.on('response', (r) => r.status() >= 400 && problems.push(`HTTP ${r.status()}: ${r.url()}`))
 
   await page.goto('/')

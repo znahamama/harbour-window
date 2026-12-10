@@ -36,7 +36,7 @@ See `docs/decisions/0012-ci-cd.md`. In short:
 | `deploy-api.yml` | `main`, `api/**` | tests → arm64 image (tag = 12-char SHA) → migration bundle against Neon → `terraform apply` of the new tag only → smoke |
 | `deploy-web.yml` | `main`, `web/**` | `scripts/deploy-web.sh` → smoke |
 | `infra.yml` | PRs and `main`, `infra/**` | PR: plan with the plan role, posted as a comment. `main`: plan and apply in the `prod` environment (owner approval), origin-verify sync → smoke |
-| `smoke.yml` | after each deploy, or by hand | the Playwright test in `e2e/` against `SITE_URL` |
+| `smoke.yml` | after each deploy, or by hand | waits until the live API's `X-Harbour-Window-Build` is this commit's API build or later, then the Playwright tests in `e2e/` against `SITE_URL` |
 
 Repository variables: `AWS_REGION`, `AWS_PLAN_ROLE_ARN`, `AWS_DEPLOY_ROLE_ARN`, `TF_STATE_BUCKET`,
 `SITE_BUCKET`, `DISTRIBUTION_ID`, `SITE_URL`, `ECR_REPOSITORY`, `ECS_CLUSTER`, `ECS_SERVICE`.

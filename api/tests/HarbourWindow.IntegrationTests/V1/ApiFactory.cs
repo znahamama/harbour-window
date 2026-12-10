@@ -46,7 +46,7 @@ internal sealed class ConnectionCounter : DbConnectionInterceptor
 /// The real app (Production environment, origin-verify on), with the worker off, a fixed clock, and the
 /// cache seeded by <see cref="Seed"/>. Requests through <see cref="CreateVerifiedClient"/> carry the header.
 /// </summary>
-internal sealed class ApiFactory(string? connectionString = null) : WebApplicationFactory<Program>
+internal sealed class ApiFactory(string? connectionString = null, string? buildVersion = null) : WebApplicationFactory<Program>
 {
     public const string Secret = "test-origin-secret";
 
@@ -96,6 +96,11 @@ internal sealed class ApiFactory(string? connectionString = null) : WebApplicati
         builder.UseEnvironment("Production");
         builder.UseSetting("OriginVerify:Secret", Secret);
         builder.UseSetting("Ingestion:Enabled", "false");
+        if (buildVersion is not null)
+        {
+            builder.UseSetting(HarbourWindow.Api.BuildVersion.ConfigurationKey, buildVersion);
+        }
+
         if (connectionString is not null)
         {
             builder.UseSetting($"ConnectionStrings:{HarbourWindowDatabase.ConnectionStringName}", connectionString);

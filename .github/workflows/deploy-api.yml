@@ -70,7 +70,8 @@ jobs:
             exit 0
           fi
           aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
-          docker build --platform linux/arm64 -t "$REPO:$TAG" api
+          # BUILD_VERSION becomes the X-Harbour-Window-Build header that smoke.yml waits for.
+          docker build --platform linux/arm64 --build-arg BUILD_VERSION="$TAG" -t "$REPO:$TAG" api
           docker push "$REPO:$TAG"
 
       - name: Build the migration bundle

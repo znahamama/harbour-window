@@ -66,6 +66,7 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 
 var app = builder.Build();
 
+app.UseBuildVersionHeader();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseLicenceLink();

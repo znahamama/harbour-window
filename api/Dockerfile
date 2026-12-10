@@ -18,9 +18,13 @@ RUN dotnet publish src/HarbourWindow.Api/HarbourWindow.Api.csproj \
       -c Release -a $TARGETARCH --no-restore -o /app /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# The commit this image was built from (deploy-api.yml passes the 12-character SHA). The API sends it as
+# X-Harbour-Window-Build, which the smoke test waits for. Empty (no header) for local builds.
+ARG BUILD_VERSION=""
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080 \
-    DOTNET_gcServer=0
+    DOTNET_gcServer=0 \
+    Build__Version=$BUILD_VERSION
 COPY --from=build /app ./
 # The image's built-in non-root user.
 USER $APP_UID

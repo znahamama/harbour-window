@@ -203,9 +203,9 @@ Tests:
 
 ```console
 $ cd api && dotnet test          # needs Docker: the integration tests start Postgres 18.7 with Testcontainers
-  total: 213
+  total: 220
   failed: 0
-  succeeded: 213
+  succeeded: 220
   skipped: 0
 
 $ cd web && npm test
@@ -222,7 +222,7 @@ $ cd e2e && npm ci && SITE_URL=<site address> npm run smoke   # the Playwright s
 | Layer | Tests | Tools |
 | --- | --- | --- |
 | .NET unit (no I/O) | 142 | xUnit v3 |
-| .NET integration | 71 | xUnit v3, Testcontainers Postgres 18.7, `WebApplicationFactory` |
+| .NET integration | 78 | xUnit v3, Testcontainers Postgres 18.7, `WebApplicationFactory` |
 | Web | 65 | Vitest, React Testing Library, MSW |
 | Smoke | 2 | Playwright, against the live site after every deploy: the pages and charts render, and a problem `type` opens its section of `/docs` |
 

@@ -1,7 +1,9 @@
 name: smoke
 
-# The one Playwright smoke test, against the live CloudFront URL. Called after every deploy;
-# can also be run by hand.
+# The Playwright smoke tests, against the live CloudFront URL. Called after every deploy; can also be
+# run by hand. infra.yml, deploy-web.yml and deploy-api.yml start on the same push, so the first step
+# waits until the live API runs this commit's API build (or a later one): the tests never run against
+# an API that deploy-api has not rolled out yet (docs/decisions/0012-ci-cd.md).
 on:
   workflow_call:
   workflow_dispatch:
@@ -13,12 +15,20 @@ jobs:
   smoke:
     name: Playwright smoke test (live site)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Up to 25 minutes waiting for deploy-api, then the tests.
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: e2e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: the wait compares the live build with this commit's newest API commit.
+          fetch-depth: 0
+      - name: Wait for the live API to run this commit's build
+        run: scripts/wait-for-api-build.sh "$SITE_URL"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
