@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace HarbourWindow.IntegrationTests.Ingestion;
 
@@ -155,14 +156,27 @@ internal sealed class IngestionHarness : IAsyncDisposable
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
+    /// <summary>
+    /// Makes the engine give up on the database after 2 seconds instead of a minute, until the result is
+    /// disposed. Only for the steps of a test where the database is really down.
+    /// </summary>
+    public IDisposable ExpectDeadDatabase()
+    {
+        var options = Provider.GetRequiredService<IOptions<IngestionOptions>>().Value;
+        var usual = (options.StartupDatabaseTimeout, options.WriteTimeout);
+        options.StartupDatabaseTimeout = options.WriteTimeout = TimeSpan.FromSeconds(2);
+        return new Restore(() => (options.StartupDatabaseTimeout, options.WriteTimeout) = usual);
+    }
+
     public ValueTask DisposeAsync() => Provider.DisposeAsync();
 
     private static Dictionary<string, string?> Settings(string connectionString) => new()
     {
         [$"ConnectionStrings:{HarbourWindowDatabase.ConnectionStringName}"] = connectionString,
-        // Short enough that a dead database fails the test step in seconds, not minutes.
-        ["Ingestion:StartupDatabaseTimeout"] = "00:00:05",
-        ["Ingestion:WriteTimeout"] = "00:00:05",
+        // Generous: a live database on a busy machine must never look like a dead one, or the engine warms from the
+        // sources and writes an extra tick. Tests of a dead database shorten these with ExpectDeadDatabase.
+        ["Ingestion:StartupDatabaseTimeout"] = "00:01:00",
+        ["Ingestion:WriteTimeout"] = "00:01:00",
     };
 
     private static void Configure(IServiceCollection services, Dictionary<string, string?> settings, Action<IServiceCollection> addSources)
@@ -172,6 +186,11 @@ internal sealed class IngestionHarness : IAsyncDisposable
         services.AddHarbourWindowDatabase();
         addSources(services);
         services.AddIngestion();
+    }
+
+    private sealed class Restore(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
     }
 
     private sealed class FrozenTime : TimeProvider

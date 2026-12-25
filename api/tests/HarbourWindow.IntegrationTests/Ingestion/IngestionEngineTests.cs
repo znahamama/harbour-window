@@ -85,6 +85,8 @@ public sealed class IngestionEngineTests(PostgresFixture postgres)
 
         await using var harness = Create(cs, Hours(1));
         await harness.Engine.WarmAsync(Ct);
+        // Warming from the sources instead would add a tick, and its runs, to the counts below.
+        Assert.Equal("database", harness.Engine.WarmedFrom);
         await harness.Engine.RunTickAsync(Ct);
 
         await using var check = PostgresFixture.CreateContext(cs);
@@ -143,7 +145,11 @@ public sealed class IngestionEngineTests(PostgresFixture postgres)
 
         await container.StopAsync(Ct);
         harness.Erddap.Times = harness.Eccc.Times = Hours(2, 1, 0);
-        var outage = await harness.Engine.RunTickAsync(Ct);
+        TickReport outage;
+        using (harness.ExpectDeadDatabase())
+        {
+            outage = await harness.Engine.RunTickAsync(Ct);
+        }
 
         Assert.Equal(WriteResult.Failed, outage.Write);
         Assert.Equal(ThisHour, harness.Cache.Current!.Stations[Holyrood].LastObservationAt);
@@ -168,6 +174,7 @@ public sealed class IngestionEngineTests(PostgresFixture postgres)
     {
         var cs = $"Host=127.0.0.1;Port={FreePort()};Database=none;Username=none;Password=none;Timeout=2";
         await using var harness = Create(cs, Hours(24 * 29, 1, 0));
+        using var dead = harness.ExpectDeadDatabase();
 
         await harness.Engine.WarmAsync(Ct);
 
