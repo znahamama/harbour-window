@@ -2,6 +2,9 @@ import { screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NOW } from '../../test/fixtures'
 import { renderAt } from '../../test/render'
+// The route loads this module lazily, and it brings in ECharts. Importing it here loads it before any test
+// starts; otherwise the first test's findBy timeout has to cover the import as well as the page's data.
+import './StationPage'
 
 async function chart(title: RegExp) {
   return screen.findByRole('figure', { name: title })
