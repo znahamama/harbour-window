@@ -21,3 +21,12 @@ variable "cluster_name" {
 variable "service_name" {
   type = string
 }
+
+variable "source_codes" {
+  description = "Sources that get a failure alarm: short name for the alarm => the source's code in the database and logs."
+  type        = map(string)
+  default = {
+    erddap = "smartatlantic-erddap"
+    eccc   = "eccc-swob"
+  }
+}

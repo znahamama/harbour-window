@@ -3,7 +3,10 @@ output "alarm_topic_arn" {
 }
 
 output "alarm_names" {
-  value = [aws_cloudwatch_metric_alarm.no_ingestion.alarm_name, aws_cloudwatch_metric_alarm.task_restarted.alarm_name]
+  value = concat(
+    [aws_cloudwatch_metric_alarm.no_ingestion.alarm_name, aws_cloudwatch_metric_alarm.task_restarted.alarm_name],
+    [for alarm in aws_cloudwatch_metric_alarm.source_failing : alarm.alarm_name],
+  )
 }
 
 output "ecs_events_log_group" {

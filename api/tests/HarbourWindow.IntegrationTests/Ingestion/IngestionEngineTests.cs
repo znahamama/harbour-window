@@ -298,6 +298,38 @@ public sealed class IngestionEngineTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Each_source_logs_its_own_failure_percent_every_tick()
+    {
+        var cs = await postgres.CreateMigratedDatabaseAsync(Ct);
+        await using var harness = Create(cs, Hours(1, 0));
+        await harness.Engine.WarmAsync(Ct);
+
+        async Task<Dictionary<string, double>> TickAsync()
+        {
+            var before = harness.Logs.Count(IngestionEngine.SourcePolledEventId);
+            await harness.Engine.RunTickAsync(Ct);
+            // The metric filter reads these exact names: $.State.Source and $.State.FailedPercent.
+            return harness.Logs.States(IngestionEngine.SourcePolledEventId).Skip(before)
+                .ToDictionary(s => (string)s["Source"]!, s => (double)s["FailedPercent"]!);
+        }
+
+        Assert.Equal(new() { ["smartatlantic-erddap"] = 0, ["eccc-swob"] = 0 }, await TickAsync());
+
+        // One ECCC station fails, and no_new_data at the buoys is not a failure.
+        harness.Erddap.Handler = (_, _) => SourceFetchResult.NoNewData();
+        harness.Eccc.Handler = (station, _) => station.ExternalId == "CYYT"
+            ? SourceFetchResult.SourceError("down")
+            : SourceFetchResult.NoNewData();
+        Assert.Equal(new() { ["smartatlantic-erddap"] = 0, ["eccc-swob"] = 50 }, await TickAsync());
+
+        // Both kinds of error count, and one source's failure never shows on the other.
+        harness.Eccc.Handler = (station, _) => station.ExternalId == "CYYT"
+            ? SourceFetchResult.SourceError("down")
+            : SourceFetchResult.ParseError("format changed");
+        Assert.Equal(new() { ["smartatlantic-erddap"] = 0, ["eccc-swob"] = 100 }, await TickAsync());
+    }
+
+    [Fact]
     public async Task A_tick_that_fails_as_a_whole_does_not_stop_the_worker()
     {
         var cs = await postgres.CreateMigratedDatabaseAsync(Ct);

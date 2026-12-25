@@ -124,6 +124,8 @@ public sealed partial class IngestionEngine(
                     cancellationToken))).ConfigureAwait(false);
             }
 
+            LogSourcePolls(catalog, outcomes);
+
             // 2. Publish to the cache, so reads see new data even if the write below fails.
             Publish(catalog, outcomes, now);
 
@@ -149,6 +151,21 @@ public sealed partial class IngestionEngine(
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// One line per source per tick, whatever the write does later: the per-source failure alarms
+    /// (infra/modules/observability) average <c>FailedPercent</c> over an hour.
+    /// </summary>
+    private void LogSourcePolls(IReadOnlyList<CatalogStation> catalog, IReadOnlyList<StationOutcome> outcomes)
+    {
+        var sourceOf = catalog.ToDictionary(s => s.Id, s => s.SourceCode);
+        foreach (var source in outcomes.GroupBy(o => sourceOf[o.StationId]))
+        {
+            var stations = source.Count();
+            var failed = source.Count(o => o.Status is PollStatuses.SourceError or PollStatuses.ParseError);
+            LogSourcePolled(logger, source.Key, failed, stations, 100.0 * failed / stations);
         }
     }
 
@@ -469,4 +486,18 @@ public sealed partial class IngestionEngine(
         Level = LogLevel.Information,
         Message = "Ingestion succeeded: {Answered} of {Stations} stations answered and the write committed")]
     private static partial void LogIngestionSucceeded(ILogger logger, int answered, int stations);
+
+    /// <summary>
+    /// EventId of the per-source poll result. CloudWatch matches <c>$.EventId = 2002</c> and reads
+    /// <c>$.State.Source</c> and <c>$.State.FailedPercent</c>; change the id or those names only together with
+    /// infra/modules/observability.
+    /// </summary>
+    public const int SourcePolledEventId = 2002;
+
+    [LoggerMessage(
+        EventId = SourcePolledEventId,
+        EventName = "SourcePolled",
+        Level = LogLevel.Information,
+        Message = "Source {Source}: {Failed} of {Stations} stations failed ({FailedPercent}%)")]
+    private static partial void LogSourcePolled(ILogger logger, string source, int failed, int stations, double failedPercent);
 }

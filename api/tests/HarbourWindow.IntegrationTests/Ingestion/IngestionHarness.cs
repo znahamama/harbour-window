@@ -45,10 +45,10 @@ internal sealed class FakeSource(string sourceCode) : IObservationSource
     public static double Value(DateTimeOffset t) => t.Hour + 1;
 }
 
-/// <summary>Records the event ids the ingestion engine logs, so tests can assert on the alarm's log line.</summary>
+/// <summary>Records the events the ingestion engine logs, so tests can assert on the alarms' log lines.</summary>
 internal sealed class CapturedEvents : ILoggerProvider
 {
-    public ConcurrentQueue<EventId> Events { get; } = new();
+    public ConcurrentQueue<(EventId Id, IReadOnlyDictionary<string, object?> State)> Events { get; } = new();
 
     public ILogger CreateLogger(string categoryName)
         => categoryName == typeof(IngestionEngine).FullName ? new Recorder(Events) : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
@@ -57,16 +57,22 @@ internal sealed class CapturedEvents : ILoggerProvider
     {
     }
 
-    public int Count(int eventId) => Events.Count(e => e.Id == eventId);
+    public int Count(int eventId) => Events.Count(e => e.Id.Id == eventId);
 
-    private sealed class Recorder(ConcurrentQueue<EventId> events) : ILogger
+    /// <summary>The structured values of every line with this event id, oldest first.</summary>
+    public List<IReadOnlyDictionary<string, object?>> States(int eventId)
+        => Events.Where(e => e.Id.Id == eventId).Select(e => e.State).ToList();
+
+    private sealed class Recorder(ConcurrentQueue<(EventId, IReadOnlyDictionary<string, object?>)> events) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => events.Enqueue(eventId);
+            => events.Enqueue((
+                eventId,
+                (state as IEnumerable<KeyValuePair<string, object?>> ?? []).ToDictionary(kv => kv.Key, kv => kv.Value)));
     }
 }
 

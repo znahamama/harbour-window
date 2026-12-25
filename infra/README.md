@@ -17,8 +17,8 @@ modules/
   static_site/   S3 site bucket, CloudFront pay-as-you-go (site, /v1/*, and /docs, /docs/*, /openapi/* to
                  the API), custom harbour-window-api cache policy, SPA-routing CloudFront Function
                  (functions/spa-routing.js) on the default behaviour
-  observability/ SNS alarm topic (email), "no successful ingestion in 60 minutes" and "task restarted"
-                 alarms, EventBridge rule logging the API's stopped tasks
+  observability/ SNS alarm topic (email), "no successful ingestion in 60 minutes", "source failing"
+                 (ERDDAP, ECCC) and "task restarted" alarms, EventBridge rule logging the API's stopped tasks
 scripts/
   sync-origin-verify.sh   copies the origin-verify secret from SSM into CloudFront
   deploy-web.sh           lint, test and build web/, upload to the site bucket, invalidate /index.html
@@ -44,7 +44,7 @@ Secret: `TF_VAR_alarm_email`. A change to bootstrap (the CI roles' policies) is 
 
 ## Alarms
 
-Both alarms email the budget address through the `harbour-window-alarms` SNS topic. Pass it as
+All four alarms email the budget address through the `harbour-window-alarms` SNS topic. Pass it as
 `TF_VAR_alarm_email` when planning `envs/prod`; it is a sensitive variable and is not in the
 repository. AWS sends a confirmation email when the subscription is created, and nothing is delivered
 until it is confirmed.
@@ -52,11 +52,14 @@ until it is confirmed.
 | Alarm | Fires when | Source |
 | --- | --- | --- |
 | `harbour-window-no-ingestion-60m` | twelve 5-minute periods in a row with no `IngestionSucceeded` | metric filter `{ $.EventId = 2001 }` on `/harbour-window/api` |
+| `harbour-window-source-failing-erddap`, `harbour-window-source-failing-eccc` | more than half of that source's polls failed, averaged over the last hour | metric filter on EventId 2002, value `$.State.FailedPercent`, dimension `Source` |
 | `harbour-window-task-restarted` | the API task stopped, other than for a deployment or by hand | EventBridge → `/aws/events/harbour-window-ecs-tasks` → metric filter |
 
 - The worker logs `IngestionSucceeded` (EventId 2001) when at least one source answered (ok or
   no new data) and the tick's write committed. A tick where every source failed, or whose write
   failed, does not count. Missing data counts as breaching, so a task that logs nothing alarms too.
+- The worker logs `SourcePolled` (EventId 2002) for each source on every tick. When a source alarm
+  fires, the reasons are in `ingestion_runs.error` and in the `Polly` warnings in the API log.
 - Every stopped task is logged in `/aws/events/harbour-window-ecs-tasks` (14 days), deployments
   included, so the reason for a restart can be read there.
 - Both log groups, and the HTTP API access log, keep 14 days.

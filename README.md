@@ -183,6 +183,22 @@ Every station carries a `freshness` object. It keeps two questions apart, becaus
 
 Other bad-data rules: rows more than 10 minutes in the future are rejected and never move `lastObservationAt`; each source's units are checked against the expected mapping before anything is converted; and direction values are never flipped. Each direction says whether it is "from" or "to". Waves are "from" at both buoys: Holyrood's metadata said "to", and the Marine Institute confirmed on Dec 15, 2026 that the label was wrong, not the values ([ADR 0006](docs/decisions/0006-direction-conventions.md)).
 
+## Reliability
+
+Two weeks unattended, Dec 11–25, 2026, from `ingestion_runs` (1,344 polls per station, one every 15 minutes, none missed):
+
+| Station | Source | Successful polls |
+| --- | --- | --- |
+| Holyrood Buoy 2 | SmartAtlantic ERDDAP | 99.85% |
+| St. John's Buoy | SmartAtlantic ERDDAP | 99.70% |
+| St. John's West Climate | ECCC | 96.35% |
+| St. John's International | ECCC | 95.16% |
+
+- **No restarts.** One Fargate task ran the whole two weeks, from the Dec 10 deploy on.
+- **A 14-hour source outage, no data lost.** On Dec 20, ECCC's API timed out on and off for about 14 hours, which caused most of the failed polls above. Some readings arrived up to 6.5 hours late; the backfill recovered them, and the buoys were unaffected. No alarm fired, because the only ingestion alarm needed every source to fail, so each source now has its own ([ADR 0011](docs/decisions/0011-alarms.md)).
+- **An upstream metadata error, corrected.** Holyrood's wave direction was labelled "to" and St. John's "from". We asked; the Marine Institute confirmed that Holyrood's label was wrong, and their metadata now says "from". No stored value had to change ([ADR 0006](docs/decisions/0006-direction-conventions.md)).
+- **Cost.** About US$0.40 a day on AWS, or $12–13 a month, before credits. Neon is on pace for about 65 of its 100 free CU-hours a month.
+
 ## Running it locally
 
 You need Docker, the .NET 10 SDK and Node 24.
@@ -221,8 +237,8 @@ $ cd e2e && npm ci && SITE_URL=<site address> npm run smoke   # the Playwright s
 
 | Layer | Tests | Tools |
 | --- | --- | --- |
-| .NET unit (no I/O) | 142 | xUnit v3 |
-| .NET integration | 78 | xUnit v3, Testcontainers Postgres 18.7, `WebApplicationFactory` |
+| .NET unit (no I/O) | 144 | xUnit v3 |
+| .NET integration | 79 | xUnit v3, Testcontainers Postgres 18.7, `WebApplicationFactory` |
 | Web | 65 | Vitest, React Testing Library, MSW |
 | Smoke | 2 | Playwright, against the live site after every deploy: the pages and charts render, and a problem `type` opens its section of `/docs` |
 
@@ -253,7 +269,7 @@ About **US$13–14 a month**, estimated from AWS's published us-east prices (730
 | API Gateway HTTP API | under 300k requests reach it (CloudFront absorbs repeats) | ≤ $0.30 |
 | S3, ECR | static site, last 5 images | ~$0.10 |
 | CloudFront | pay-as-you-go, inside the always-free 1 TB and 10M requests | $0 |
-| CloudWatch | Info-level logs, 14-day retention, 2 alarms | $0 (free tier) |
+| CloudWatch | Info-level logs, 14-day retention, 4 alarms | $0 (free tier) |
 | SSM Parameter Store | standard parameters for the three secrets | $0 |
 | Neon Postgres | Free plan, 0.25 CU | $0 |
 | **Total** |  | **≈ $13.20** |
@@ -304,4 +320,4 @@ The full build plan is [`docs/plan.md`](docs/plan.md).
 
 ## Changelog
 
-- **Phase 1.0 (December 2026):** two SmartAtlantic buoys and two ECCC stations; the `/v1` API with OpenAPI docs, signed keyset pagination and problem details; the dashboard with freshness badges and 7-day charts; Terraform for the whole stack; CI/CD with OIDC; alarms for missed ingestion and task restarts.
+- **Phase 1.0 (December 2026):** two SmartAtlantic buoys and two ECCC stations; the `/v1` API with OpenAPI docs, signed keyset pagination and problem details; the dashboard with freshness badges and 7-day charts; Terraform for the whole stack; CI/CD with OIDC; alarms for missed ingestion, a failing source and task restarts.

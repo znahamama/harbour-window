@@ -511,7 +511,7 @@ Claude Code builds each numbered task; at the end of each one, you commit and pu
    - **Station page:** 7-day ECharts lines for 4 variables, breaks where data is missing, a banner for `stale` or `offline`, and the station's `notice` when it has one. Direction labels follow each variable's `direction` ("from" / "toward"). Requests snap `from`/`to` to whole hours. Gaps, Newfoundland-time axes and the arrow strips are in [ADR 0010](decisions/0010-station-page-charts.md).
    - **Every page:** footer with attributions from `/v1/sources` and a fixed "Not for navigation" notice.
    - Format times with a pinned locale, time and zone label separately: `en-US` renders the zone as "GMT-3:30", while `en-CA` gives "NST"/"NDT".
-10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (behaviours for the site, `/v1/*` and the docs paths, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes" and "task restarted" ([ADR 0011](decisions/0011-alarms.md)).
+10. **Terraform** (growing the spike's skeleton): `bootstrap` (state bucket, OIDC provider, plan and deploy roles, AWS Budgets) → network → ECR with a keep-last-5 rule → ECS cluster, task definition (container health check, `stopTimeout` 120, secrets from hand-made SSM parameters), service with circuit breaker, 14-day log group → Cloud Map, VPC link, HTTP API with stage throttling → S3 + CloudFront pay-as-you-go (behaviours for the site, `/v1/*` and the docs paths, custom `/v1` cache policy, origin custom header; no WAF, ADR 0002) → CloudWatch alarms for "no successful ingestion in 60 minutes", "task restarted" and, since Dec 24, each source failing more than half its polls over an hour ([ADR 0011](decisions/0011-alarms.md)).
 11. **CI/CD.** `ci.yml` (build, unit, integration and frontend tests), `deploy-api.yml` (the migration step reads the owner connection string from SSM through OIDC), `deploy-web.yml`, `infra.yml` ([ADR 0012](decisions/0012-ci-cd.md)).
 12. **Ship 1.0.** Run 48 hours with no failed alarms, write the README, record the demo, and put the link on applications.
 
@@ -600,7 +600,7 @@ Phase 2 adds more NL stations, a failover path for the buoy feed, per-value qual
    - **Map page:** MapLibre GL, a marker per station coloured by freshness, a popup with the latest values. Pick a tile provider whose terms allow this use, and show its attribution.
    - **Compare view:** one variable across several stations on one chart.
    - Suspect points hollow, failed points red, and a "Hide flagged values" toggle.
-8. **Ops.** A CloudWatch alarm per source when its failure rate is above 50% for 1 hour.
+8. **Ops.** ~~A CloudWatch alarm per source when its failure rate is above 50% for 1 hour.~~ Done early, on Dec 24, after the Dec 20 ECCC outage raised no alarm ([ADR 0011](decisions/0011-alarms.md)).
 
 ### Tests to write
 

@@ -1,8 +1,10 @@
 # Alarms, emailed to the budget address through SNS:
 #   - no successful ingestion in 60 minutes
+#   - one source (ERDDAP or ECCC) failing more than half its polls over an hour
 #   - the API's ECS task stopped for a reason other than a deployment or a manual stop
 #
-# Four metrics and two alarms: well inside CloudWatch's free tier (10 alarms).
+# Four alarms on four custom metrics. CloudWatch's free tier is 10 alarm metrics and 10 custom metrics
+# for the whole account, which other projects share: count theirs before adding more.
 
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
@@ -61,6 +63,50 @@ resource "aws_cloudwatch_metric_alarm" "no_ingestion" {
   comparison_operator = "LessThanThreshold"
   threshold           = 1
   treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+# ---------------------------------------------------------------------------
+# One source failing more than half its polls over an hour
+# ---------------------------------------------------------------------------
+
+# The worker logs EventId 2002 (IngestionEngine.SourcePolledEventId) once per source per tick, with the
+# percentage of that source's stations whose poll failed. The percentage is computed in the worker, so
+# each alarm needs one metric; a failed / total expression would use two of the free ones.
+resource "aws_cloudwatch_log_metric_filter" "source_polled" {
+  name           = "${var.name}-source-polled"
+  log_group_name = var.api_log_group_name
+  pattern        = "{ ($.EventId = 2002) && ($.State.Source = \"*\") && ($.State.FailedPercent >= 0) }"
+
+  metric_transformation {
+    namespace = local.namespace
+    name      = "SourceFailedPercent"
+    value     = "$.State.FailedPercent"
+    unit      = "Percent"
+    dimensions = {
+      Source = "$.State.Source"
+    }
+  }
+}
+
+# The mean of the last hour's four polls, re-evaluated every minute (CloudWatch's default sliding window).
+# Missing data keeps the current state: a dead worker is the no-ingestion alarm's job, and it must not
+# make this one say "OK".
+resource "aws_cloudwatch_metric_alarm" "source_failing" {
+  for_each = var.source_codes
+
+  alarm_name          = "${var.name}-source-failing-${each.key}"
+  alarm_description   = "More than half of the polls of ${each.value} failed over the last hour. The site keeps serving that source's older readings, and the worker catches up by itself when the source returns. Reasons are in ingestion_runs.error and the /harbour-window/api logs."
+  namespace           = local.namespace
+  metric_name         = aws_cloudwatch_log_metric_filter.source_polled.metric_transformation[0].name
+  dimensions          = { Source = each.value }
+  statistic           = "Average"
+  period              = 3600
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 50
+  treat_missing_data  = "ignore"
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
 }
