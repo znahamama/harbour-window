@@ -99,16 +99,16 @@ internal sealed class IngestionHarness : IAsyncDisposable
 
     public StationCache Cache => Provider.GetRequiredService<StationCache>();
 
-    /// <summary>The top of the current hour: the newest time the fakes report by default.</summary>
-    public static DateTimeOffset ThisHour
-    {
-        get
-        {
-            var now = DateTimeOffset.UtcNow;
-            return new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
-        }
-    }
+    /// <summary>
+    /// One instant for the whole test run. Reading the real clock more than once would let a test build its
+    /// data in one hour (or day) and check it in the next.
+    /// </summary>
+    public static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
 
+    /// <summary>The top of the hour of <see cref="Now"/>: the newest time the fakes report by default.</summary>
+    public static DateTimeOffset ThisHour { get; } = new(Now.Year, Now.Month, Now.Day, Now.Hour, 0, 0, TimeSpan.Zero);
+
+    /// <summary>An engine whose clock stands still at <see cref="Now"/>. Its timeouts still run in real time.</summary>
     public static IngestionHarness Create(string connectionString, params IReadOnlyList<DateTimeOffset> times)
     {
         var erddap = new FakeSource("smartatlantic-erddap") { Times = times };
@@ -119,6 +119,7 @@ internal sealed class IngestionHarness : IAsyncDisposable
         {
             s.AddSingleton<IObservationSource>(erddap);
             s.AddSingleton<IObservationSource>(eccc);
+            s.AddSingleton<TimeProvider>(new FrozenTime());
         });
         services.AddLogging(logging => logging.AddProvider(logs).AddFilter<CapturedEvents>(typeof(IngestionEngine).FullName, LogLevel.Information));
         return new IngestionHarness(services.BuildServiceProvider(), erddap, eccc, logs);
@@ -171,5 +172,10 @@ internal sealed class IngestionHarness : IAsyncDisposable
         services.AddHarbourWindowDatabase();
         addSources(services);
         services.AddIngestion();
+    }
+
+    private sealed class FrozenTime : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 }
