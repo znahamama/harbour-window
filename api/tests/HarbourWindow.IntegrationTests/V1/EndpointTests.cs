@@ -62,7 +62,7 @@ public sealed class EndpointTests : IDisposable
         Assert.Equal(3600, json.GetProperty("expectedIntervalSeconds").GetInt64());
         var variables = json.GetProperty("variables").EnumerateArray().ToDictionary(v => v.GetProperty("code").GetString()!);
         Assert.Equal(12, variables.Count);
-        Assert.Equal("to", variables["wave_direction"].GetProperty("direction").GetString());
+        Assert.Equal("from", variables["wave_direction"].GetProperty("direction").GetString());
         Assert.Equal("from", variables["wind_direction"].GetProperty("direction").GetString());
         Assert.Equal("to", variables["current_direction_surface"].GetProperty("direction").GetString());
         Assert.False(variables["wave_height_significant"].TryGetProperty("direction", out _));
@@ -84,7 +84,7 @@ public sealed class EndpointTests : IDisposable
         Assert.Equal("2026-12-06T12:26:40Z", values["wind_speed_avg"].GetProperty("observedAt").GetString());
         Assert.Equal("2026-12-09T11:26:40Z", values["wave_height_significant"].GetProperty("observedAt").GetString());
         Assert.Equal(1.01, values["wave_height_significant"].GetProperty("value").GetDouble());
-        Assert.Equal("to", values["wave_direction"].GetProperty("direction").GetString());
+        Assert.Equal("from", values["wave_direction"].GetProperty("direction").GetString());
         Assert.False(values["wind_speed_avg"].TryGetProperty("direction", out _));
 
         var source = json.GetProperty("source");

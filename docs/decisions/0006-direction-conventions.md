@@ -1,11 +1,11 @@
 # 0006. Direction conventions are carried, not converted
 
-- Status: accepted
-- Date: 2026-12-09
+- Status: accepted; Holyrood's wave direction resolved 2026-12-15
+- Date: 2026-12-09, updated 2026-12-24
 
 ## Context
 
-SmartAtlantic's two buoy datasets label wave direction differently:
+On Dec 9, SmartAtlantic's two buoy datasets labelled wave direction differently:
 
 | Dataset | `wave_dir_avg` long_name | standard_name |
 | --- | --- | --- |
@@ -17,9 +17,12 @@ Wind direction is "from" on both buoys, and surface current direction (`sea_wate
 ## Decision
 
 - **No 180° conversion.** Values are stored and served exactly as the source gives them.
-- **Each station's convention is data:** `station_variables.direction_convention` is `from` or `to` for direction variables and null otherwise, with a check constraint. It is set from each source's own labels (migration `AddDirectionConvention`).
+- **Each station's convention is data:** `station_variables.direction_convention` is `from` or `to` for direction variables and null otherwise, with a check constraint. It was first set from each source's own labels (migration `AddDirectionConvention`), then corrected for Holyrood's waves (see Resolved).
 - **The API passes it through:** each direction variable in a station's variable metadata carries `"direction": "from" | "to"`, and the UI labels the value from it ("from" / "toward"). `StationCatalog` exposes it as `CatalogVariable.DirectionConvention`.
 
-## Open
+## Resolved: Holyrood's wave direction is "from"
 
-- **SmartBay's answer.** If Holyrood's "to" label is right, nothing changes: the API already says "to". If the label is wrong, update the convention with a migration. Every stored value stays correct either way, because none were flipped.
+- **Answer.** On Dec 15, 2026, Scott Bruce, Ocean Data Specialist at the Marine Institute, confirmed for SmartAtlantic that Holyrood Buoy 2's wave direction is "from". The "to" in the ERDDAP metadata was an error in the metadata, not in the values.
+- **Change.** Migration `CorrectHolyroodWaveDirection` sets `direction_convention` to `from` for Holyrood's `wave_direction`. Applied to Neon on Dec 24. No observation changes: the stored values were always "from". On the station page, Holyrood's wave arrows now point the opposite way, because they are drawn in the direction of travel.
+- **SmartAtlantic has corrected the label.** When checked on Dec 24, the live metadata said "Sea Surface Wave From Direction" (`sea_surface_wave_from_direction`), and Holyrood was still ingesting normally. A label change cannot fail a poll: ingestion checks only column names and `columnUnits` in the data response, never `long_name` or `standard_name`. A unit test covers both labels.
+- **Fixtures.** `erddap-SMA_Holyrood_Buoy2-info.json` keeps the "to" label: it is the metadata as recorded on Dec 8, and no test reads the label.

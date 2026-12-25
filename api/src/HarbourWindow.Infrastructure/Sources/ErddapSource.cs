@@ -8,8 +8,8 @@ namespace HarbourWindow.Infrastructure.Sources;
 /// SmartAtlantic's ERDDAP server (tabledap, <c>.json</c>). One request per 7-day page:
 /// <c>tabledap/{dataset}.json?time,{fields}&amp;time&gt;={from}&amp;time&lt;{to}&amp;orderBy("time")</c>,
 /// with no upper bound on the last page. Units are checked against <c>columnUnits</c>.
-/// Values are returned in the source's units and conventions (Holyrood's wave direction stays
-/// "to", as the dataset labels it, until SmartAtlantic confirms; see ADR 0004).
+/// Values are returned in the source's units and conventions. The datasets' <c>long_name</c> and
+/// <c>standard_name</c> labels are never read, so a corrected label cannot fail a poll (ADR 0006).
 /// </summary>
 internal sealed class ErddapSource(HttpClient http, TimeProvider time) : IObservationSource
 {

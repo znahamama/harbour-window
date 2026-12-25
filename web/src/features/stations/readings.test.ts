@@ -52,14 +52,14 @@ describe('buildReadings', () => {
     expect(groups[0].rows[0].reading.state).toBe('value')
   })
 
-  it('labels direction as the source does, never flipping it', () => {
+  it('labels each direction in its own convention, never flipping it', () => {
     const { groups } = buildReadings(
-      [variable('wave_direction', 'deg', 'to'), variable('current_direction_surface', 'deg', 'to')],
-      [value('wave_direction', 357, AT, 'to'), value('current_direction_surface', 227, AT, 'to')],
+      [variable('wave_direction', 'deg', 'from'), variable('current_direction_surface', 'deg', 'to')],
+      [value('wave_direction', 357, AT, 'from'), value('current_direction_surface', 227, AT, 'to')],
       fresh,
     )
     expect(groups[0].rows.map((r) => r.reading)).toMatchObject([
-      { text: 'N 357°', directionNote: 'toward' },
+      { text: 'N 357°', directionNote: 'from' },
       { text: 'SW 227°', directionNote: 'toward' },
     ])
   })

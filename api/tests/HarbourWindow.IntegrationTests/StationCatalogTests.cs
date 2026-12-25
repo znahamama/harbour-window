@@ -27,15 +27,15 @@ public sealed class StationCatalogTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Each_station_carries_its_sources_direction_conventions()
+    public async Task Each_station_carries_its_direction_conventions()
     {
         var stations = await LoadAsync(new StationOptions());
 
         string? Convention(string station, string variable) =>
             stations[station].Variables.Single(v => v.Code == variable).DirectionConvention;
 
-        // As SmartAtlantic labels them, unflipped: Holyrood's waves "to", St. John's "from".
-        Assert.Equal(DirectionConventions.To, Convention("holyrood-buoy-2", "wave_direction"));
+        // Waves are "from" on both buoys; Holyrood's "to" label was a metadata error (ADR 0006).
+        Assert.Equal(DirectionConventions.From, Convention("holyrood-buoy-2", "wave_direction"));
         Assert.Equal(DirectionConventions.From, Convention("st-johns-buoy", "wave_direction"));
         Assert.Equal(DirectionConventions.To, Convention("holyrood-buoy-2", "current_direction_surface"));
         Assert.All(stations.Values, s => Assert.Equal(DirectionConventions.From, s.Variables.Single(v => v.Code == "wind_direction").DirectionConvention));

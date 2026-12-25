@@ -453,7 +453,7 @@ namespace HarbourWindow.Infrastructure.Persistence.Migrations
                         {
                             StationId = 1,
                             VariableId = (short)10,
-                            DirectionConvention = "to",
+                            DirectionConvention = "from",
                             SourceField = "wave_dir_avg",
                             SourceUnit = "degree"
                         },

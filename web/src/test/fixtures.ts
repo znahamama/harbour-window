@@ -48,7 +48,7 @@ const BUOY_VARIABLES = [
   v('wind_speed_avg', 'm/s'), v('wind_speed_max', 'm/s'), v('wind_direction', 'deg', 'from'),
   v('air_temperature', 'degC'), v('air_pressure', 'hPa'), v('sea_surface_temperature', 'degC'),
   v('wave_height_significant', 'm'), v('wave_height_max', 'm'), v('wave_period_max', 's'),
-  v('wave_direction', 'deg', 'to'), v('current_speed_surface', 'm/s'), v('current_direction_surface', 'deg', 'to'),
+  v('wave_direction', 'deg', 'from'), v('current_speed_surface', 'm/s'), v('current_direction_surface', 'deg', 'to'),
 ]
 const LAND_VARIABLES = [
   v('wind_speed_avg', 'm/s'), v('wind_direction', 'deg', 'from'), v('air_temperature', 'degC'),
@@ -84,7 +84,7 @@ export const STATIONS: Fixture[] = [
     { variable: 'wave_height_significant', unit: 'm', direction: null, value: 0.2, observedAt: HOLYROOD_AT },
     { variable: 'wave_height_max', unit: 'm', direction: null, value: 0.4, observedAt: HOLYROOD_AT },
     { variable: 'wave_period_max', unit: 's', direction: null, value: 2.1, observedAt: HOLYROOD_AT },
-    { variable: 'wave_direction', unit: 'deg', direction: 'to', value: 357, observedAt: HOLYROOD_AT },
+    { variable: 'wave_direction', unit: 'deg', direction: 'from', value: 357, observedAt: HOLYROOD_AT },
   ]),
   // A stale buoy, to show the amber badge.
   station('st-johns-buoy', "St. John's Buoy", 'buoy', 'smartatlantic-erddap', freshness('stale', '2026-12-09T10:00:01Z', 3600), BUOY_VARIABLES, [

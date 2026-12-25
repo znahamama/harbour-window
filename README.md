@@ -108,7 +108,7 @@ $ curl -s "$HW/v1/stations/holyrood-buoy-2/latest"
     { "variable": "wind_speed_avg", "unit": "m/s", "value": 6.7, "observedAt": "2026-12-10T02:26:40Z" },
     { "variable": "wind_direction", "unit": "deg", "direction": "from", "value": 221, "observedAt": "2026-12-10T02:26:40Z" },
     { "variable": "wave_height_significant", "unit": "m", "value": 0.1, "observedAt": "2026-12-10T02:26:40Z" },
-    { "variable": "wave_direction", "unit": "deg", "direction": "to", "value": 4, "observedAt": "2026-12-10T02:26:40Z" },
+    { "variable": "wave_direction", "unit": "deg", "direction": "from", "value": 4, "observedAt": "2026-12-10T02:26:40Z" },
     …
   ]
 }
@@ -181,7 +181,7 @@ Every station carries a `freshness` object. It keeps two questions apart, becaus
 
 **A real example: Holyrood Buoy 2's dead sensors.** As this was written, Holyrood Buoy 2 was `live`: wind, air, pressure and waves reported every hour. But its water-temperature and surface-current sensors have sent nothing in the whole 31-day window (the ERDDAP column `surface_temp_avg` was already empty on Dec 8, [ADR 0001](docs/decisions/0001-data-sources.md)). The API does not hide this behind the station's green badge. `/latest` simply has no value for `sea_surface_temperature`, `current_speed_surface` or `current_direction_surface`, while `/v1/stations/holyrood-buoy-2` still lists them. The card and station page show **No recent data** for those three rows and normal values for the rest. The same rule greys out a single value whose `observedAt` falls behind the station's newest reading ([ADR 0009](docs/decisions/0009-web-overview.md)).
 
-Other bad-data rules: rows more than 10 minutes in the future are rejected and never move `lastObservationAt`; each source's units are checked against the expected mapping before anything is converted; and direction values are never flipped. Holyrood's waves are labelled "to" and the St. John's buoy's "from", exactly as each source says ([ADR 0006](docs/decisions/0006-direction-conventions.md)).
+Other bad-data rules: rows more than 10 minutes in the future are rejected and never move `lastObservationAt`; each source's units are checked against the expected mapping before anything is converted; and direction values are never flipped. Each direction says whether it is "from" or "to". Waves are "from" at both buoys: Holyrood's metadata said "to", and the Marine Institute confirmed on Dec 15, 2026 that the label was wrong, not the values ([ADR 0006](docs/decisions/0006-direction-conventions.md)).
 
 ## Running it locally
 
@@ -290,7 +290,7 @@ The full build plan is [`docs/plan.md`](docs/plan.md).
 - **No live water level.** Every tide source allowed for Newfoundland is stale (the St. John's tide station stopped in 2021), and CHS data is excluded by decision ([ADR 0001](docs/decisions/0001-data-sources.md)).
 - **Observations only.** No forecasts: the site says what the sensors reported, not what is coming.
 - **31 days of raw data.** The API serves only what it holds in memory; older ranges get `400`.
-- **Two open questions with data owners.** SmartAtlantic has been asked to confirm Holyrood's wave and current direction convention ([ADR 0006](docs/decisions/0006-direction-conventions.md)). ECCC has been asked to confirm that CYYT's NAV CANADA data may be shown publicly; if not, one setting (`Stations__IncludeNavCanadaStations=false`) removes it ([ADR 0005](docs/decisions/0005-nav-canada-data.md)).
+- **One open question with a data owner.** ECCC has been asked to confirm that CYYT's NAV CANADA data may be shown publicly; if not, one setting (`Stations__IncludeNavCanadaStations=false`) removes it ([ADR 0005](docs/decisions/0005-nav-canada-data.md)).
 - **Throttling is global, not per client.** Without a WAF, one client hammering uncached URLs can push everyone into `429`s; CloudFront still serves cached reads.
 - **One task, one cache.** Scaling out would need cache reloads after each write.
 

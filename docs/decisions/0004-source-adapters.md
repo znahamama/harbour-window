@@ -16,7 +16,7 @@ Build-order task 3: one adapter per source behind `IObservationSource.FetchSince
 - `tabledap/{dataset}.json?time,{fields}&time>={from}&time<{to}&orderBy("time")` in 7-day pages; the last page has no upper bound.
 - `columnUnits` must equal `station_variables.source_unit` exactly for every mapped field, and `time` must be `UTC`. Any mismatch or missing column fails the whole batch as `parse_error`.
 - HTTP 404 whose body contains `Your query produced no matching results` is an empty page, which maps to `no_new_data` and is never retried. Any other 404 is `source_error`.
-- **Holyrood's wave direction is stored exactly as the source gives it.** The dataset labels it "to" (`sea_surface_wave_to_direction`), while St. John's is labelled "from". Nothing is flipped. Each station's convention is carried to the API instead (ADR 0006), and SmartBay has been asked to confirm the labels.
+- **Holyrood's wave direction is stored exactly as the source gives it.** The dataset labelled it "to" (`sea_surface_wave_to_direction`), while St. John's is labelled "from". Nothing is flipped. Each station's convention is carried to the API instead (ADR 0006). The Marine Institute confirmed on Dec 15 that Holyrood's label was an error and the values are "from".
 
 **ECCC SWOB** (`eccc-swob`, base `https://api.weather.gc.ca/`):
 
@@ -47,6 +47,6 @@ The recorded corrections change only fields we do not keep. The "latest correcti
 
 ## Open
 
-- SmartAtlantic's answer on Holyrood's wave direction.
+- ~~SmartAtlantic's answer on Holyrood's wave direction.~~ Answered Dec 15: "from" (ADR 0006).
 - ECCC's answer on public display of CYYT (NAV CANADA) data (draft in `docs/outreach/`).
 - ~~Migration `UseTwoMinuteEcccWind` not yet applied to Neon.~~ Applied Dec 9; both ECCC stations map to `avg_wnd_spd_10m_pst2mts` / `avg_wnd_dir_10m_pst2mts`.

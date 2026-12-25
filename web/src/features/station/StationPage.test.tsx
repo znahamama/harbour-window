@@ -42,14 +42,14 @@ describe('StationPage', () => {
     expect(await within(wind).findByText('no gaps')).toBeInTheDocument()
   })
 
-  it('labels direction arrows "from" or "toward" as each source reports them', async () => {
+  it('labels wave and wind direction arrows "from" at Holyrood', async () => {
     renderAt('/stations/holyrood-buoy-2')
-    expect(await within(await chart(/Significant wave height/)).findByText('Wave direction (toward)')).toBeInTheDocument()
+    expect(await within(await chart(/Significant wave height/)).findByText('Wave direction (from)')).toBeInTheDocument()
     expect(await within(await chart(/^Wind/)).findByText('Wind direction (from)')).toBeInTheDocument()
 
     const latest = await screen.findByRole('region', { name: 'Latest readings' })
     const waveRow = (await within(latest).findByText('Wave direction')).parentElement!
-    expect(within(waveRow).getByText('toward')).toBeInTheDocument()
+    expect(within(waveRow).getByText('from')).toBeInTheDocument()
     expect(within(latest).getByText('WSW 240°').parentElement).toHaveTextContent('from WSW 240°')
   })
 

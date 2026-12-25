@@ -33,7 +33,7 @@ public sealed class StationCacheTests
         var snapshot = CacheSnapshot.Empty(Catalog.All(), CatalogReference.FromSeed(), Now);
 
         Assert.Equal(12, snapshot.Stations[Holyrood].Variables.Count);
-        Assert.Equal(DirectionConventions.To, snapshot.Stations[Holyrood].Variables["wave_direction"].Variable.DirectionConvention);
+        Assert.Equal(DirectionConventions.From, snapshot.Stations[Holyrood].Variables["wave_direction"].Variable.DirectionConvention);
         Assert.Equal(NavCanada.Notice, snapshot.Stations["st-johns-international"].Station.Notice);
         Assert.All(snapshot.Stations.Values.SelectMany(s => s.Variables.Values), v => Assert.Empty(v.Points));
     }

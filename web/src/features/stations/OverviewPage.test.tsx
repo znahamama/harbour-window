@@ -60,7 +60,7 @@ describe('OverviewPage', () => {
       expect(within(row(label)).getByText('No recent data')).toBeInTheDocument()
     }
     expect(within(row('Waves (significant)')).getByText('0.2 m')).toBeInTheDocument()
-    expect(within(row('Wave direction')).getByText('toward')).toBeInTheDocument()
+    expect(within(row('Wave direction')).getByText('from')).toBeInTheDocument()
     expect(within(sea).getAllByText('No recent data')).toHaveLength(3)
   })
 

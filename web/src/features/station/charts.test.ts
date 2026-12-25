@@ -5,7 +5,7 @@ import { directionArrows, directionLabels, wallClockMs, withGaps } from './serie
 
 const v = (code: string, direction: string | null = null): StationVariable => ({ code, name: code, unit: '', direction })
 const BUOY = ['wind_speed_avg', 'wind_speed_max', 'wind_direction', 'air_temperature', 'air_pressure', 'wave_height_significant', 'wave_direction']
-  .map((c) => v(c, c === 'wind_direction' ? 'from' : c === 'wave_direction' ? 'to' : null))
+  .map((c) => v(c, c.endsWith('_direction') ? 'from' : null))
 const LAND = ['wind_speed_avg', 'wind_direction', 'air_temperature', 'air_pressure', 'relative_humidity'].map((c) => v(c, c === 'wind_direction' ? 'from' : null))
 
 describe('chartsFor', () => {

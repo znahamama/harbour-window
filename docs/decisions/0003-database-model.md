@@ -54,5 +54,5 @@ Both migrations were applied with `/harbour-window/db/owner` (`neondb_owner`). T
 
 ## Open
 
-- **Wave direction convention.** SmartAtlantic labels Holyrood's `wave_dir_avg` "Sea Surface Wave **To** Direction" (`sea_surface_wave_to_direction`) and St. John's "Sea Surface Wave **From** Direction" (`sea_surface_wave_from_direction`), with the same unit. Asked SmartAtlantic (draft in `docs/outreach/`). Until they answer, values are kept exactly as the source gives them, and each station's convention is carried to the API (ADR 0006). If the labels are right, Holyrood's values need 180° added before storage.
+- ~~**Wave direction convention.** SmartAtlantic labels Holyrood's `wave_dir_avg` "to" and St. John's "from".~~ Answered Dec 15: Holyrood's label was a metadata error and its values are "from", so no 180° conversion is needed (ADR 0006).
 - ~~Both SSM connection strings are stored wrapped in double quotes.~~ Fixed Dec 9: both re-saved without quotes (version 2, still SecureString with `alias/aws/ssm`), and both connect as read from SSM (`neondb_owner`, `harbour_app`).

@@ -251,7 +251,7 @@ create table station_variables (               -- how a source field maps to a c
   variable_id   smallint not null references variables(id),
   source_field  text     not null,             -- 'wave_ht_sig', 'curr_spd_avg'
   source_unit   text     not null,             -- exactly as the source states it: 'mm s-1', 'km/h'
-  direction_convention text check (direction_convention in ('from','to')),  -- direction variables only, as the source labels them (ADR 0006)
+  direction_convention text check (direction_convention in ('from','to')),  -- direction variables only (ADR 0006)
   primary key (station_id, variable_id)
 );
 
@@ -330,7 +330,7 @@ Six read-only endpoints under `/v1`, all JSON, all timestamps in UTC, all served
 - **Units:** SI, stated on every variable (`m`, `m/s`, `degC`, `hPa`, `deg`, `%`). The UI converts wind to knots for display.
 - **Identifiers:** stations and variables use stable lowercase codes, never database ids.
 - **Attribution travels with the data:** `/latest` and `/observations` include a `source` object (attribution text, licence URL and the station's `notice`, `null` unless the station's data carries one), and every `/v1` response sends `Link: </v1/sources>; rel="license"`. St. John's International's notice, "Observational data provided by NAV CANADA. All rights reserved.", appears wherever its data does: the `notice` field of its station objects and source objects, `/v1/sources`, its station card and its station page (ADR 0005).
-- **Direction conventions:** direction variables (`unit: "deg"`) carry `"direction": "from"` or `"to"` per station, exactly as the source labels them. Values are never flipped, so Holyrood Buoy 2's waves are "to" and the St. John's buoy's "from" until SmartAtlantic confirms (ADR 0006). The "Not for navigation or safety-of-life decisions" notice is in the OpenAPI description, so it appears at the top of `/docs`.
+- **Direction conventions:** direction variables (`unit: "deg"`) carry `"direction": "from"` or `"to"` per station. Values are never flipped. Waves are "from" at both buoys: Holyrood Buoy 2's metadata said "to", and the Marine Institute confirmed on Dec 15, 2026 that the label was an error (ADR 0006). The "Not for navigation or safety-of-life decisions" notice is in the OpenAPI description, so it appears at the top of `/docs`.
 - **Caching at the edge:** CloudFront caches `/v1/*` according to the API's headers. `/stations` and `/latest` send `Cache-Control: public, max-age=60`. An `/observations` range that ends more than 3 hours ago cannot change any more (the worker's overlap window is 2 hours), so it sends `max-age=86400`; anything newer sends `max-age=60`. To make cache keys repeat, `from` and `to` must be whole UTC hours.
 - **Rate limiting:** API Gateway stage throttling (5 requests/second, burst 20, across all clients), behind CloudFront caching. There is no per-IP limit in Phase 1: no WAF (ADR 0002), and an in-app limiter would see only the VPC link's private address. Over the limit: `429`.
 - **CORS:** none needed; the site and the API share one origin.
@@ -390,7 +390,7 @@ Every station carries the same object. It separates "how old is the newest readi
   "expectedIntervalSeconds": 3600,
   "variables": [
     { "code": "wave_height_significant", "name": "Significant wave height", "unit": "m" },
-    { "code": "wave_direction", "name": "Wave direction", "unit": "deg", "direction": "to" },
+    { "code": "wave_direction", "name": "Wave direction", "unit": "deg", "direction": "from" },
     { "code": "wind_speed_avg", "name": "Wind speed (average)", "unit": "m/s" }
   ],
   "notice": null,

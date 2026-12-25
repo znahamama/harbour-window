@@ -155,19 +155,19 @@ internal static class SeedData
 
     public static readonly StationVariable[] StationVariables =
     [
-        // SmartAtlantic labels Holyrood's wave direction "to" (sea_surface_wave_to_direction) and St. John's
-        // "from" (sea_surface_wave_from_direction). Kept as labelled until SmartAtlantic confirms (ADR 0006).
-        .. BuoyMappings(HolyroodBuoy2, waveDirection: DirectionConventions.To),
-        .. BuoyMappings(StJohnsBuoy, waveDirection: DirectionConventions.From),
+        // Wave direction is "from" on both buoys. Holyrood's metadata said "to" (sea_surface_wave_to_direction);
+        // the Marine Institute confirmed on Dec 15, 2026 that the label was the error, not the values (ADR 0006).
+        .. BuoyMappings(HolyroodBuoy2),
+        .. BuoyMappings(StJohnsBuoy),
         .. EcccMappings(StJohnsWestClimate),
         .. EcccMappings(StJohnsInternational),
     ];
 
     // The 12 buoy variables. Both SmartAtlantic datasets name and unit these fields identically;
     // curr_spd_avg / curr_dir_avg are the first of the 20 current-profile bins.
-    // Direction conventions are the datasets' own CF standard_names: wind_from_direction,
-    // sea_surface_wave_{to|from}_direction, sea_water_velocity_to_direction.
-    private static StationVariable[] BuoyMappings(int stationId, string waveDirection) =>
+    // Direction conventions: wind_from_direction, sea_surface_wave_from_direction, sea_water_velocity_to_direction.
+    // They are set here, never read from the datasets' labels at run time.
+    private static StationVariable[] BuoyMappings(int stationId) =>
     [
         Map(stationId, WindSpeedAvg, "wind_spd_avg", "m s-1"),
         Map(stationId, WindSpeedMax, "wind_spd_max", "m s-1"),
@@ -178,7 +178,7 @@ internal static class SeedData
         Map(stationId, WaveHeightSignificant, "wave_ht_sig", "m"),
         Map(stationId, WaveHeightMax, "wave_ht_max", "m"),
         Map(stationId, WavePeriodMax, "wave_period_max", "s"),
-        Map(stationId, WaveDirection, "wave_dir_avg", "degree", waveDirection),
+        Map(stationId, WaveDirection, "wave_dir_avg", "degree", DirectionConventions.From),
         Map(stationId, CurrentSpeedSurface, "curr_spd_avg", "mm s-1"),
         Map(stationId, CurrentDirectionSurface, "curr_dir_avg", "degree", DirectionConventions.To),
     ];

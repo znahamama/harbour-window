@@ -124,8 +124,8 @@ public sealed class StationVariable
     public required string SourceUnit { get; set; }
 
     /// <summary>
-    /// For direction variables only: <c>from</c> or <c>to</c> (<see cref="DirectionConventions"/>), as the
-    /// source labels this station's field. Values are stored as the source gives them, never flipped, so the
+    /// For direction variables only: <c>from</c> or <c>to</c> (<see cref="DirectionConventions"/>): the
+    /// convention this station's field really uses, set in the seed data (ADR 0006). Values are stored as the source gives them, never flipped, so the
     /// API passes the convention through and the UI labels each station correctly. Null for non-directions.
     /// </summary>
     public string? DirectionConvention { get; set; }

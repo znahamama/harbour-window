@@ -82,7 +82,7 @@ export interface Arrow {
   t: number
   /** ECharts symbolRotate: degrees counterclockwise, for an arrow drawn pointing up (north). */
   rotate: number
-  /** "from WSW 240°" or "toward N 357°", exactly as the source labels the direction. */
+  /** "from WSW 240°" or "toward N 357°", exactly as the API declares the direction. */
   label: string
 }
 

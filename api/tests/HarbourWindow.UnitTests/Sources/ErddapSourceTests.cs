@@ -32,7 +32,7 @@ public sealed class ErddapSourceTests
         var first = new DateTimeOffset(2026, 12, 8, 0, 26, 40, TimeSpan.Zero);
         Assert.Contains(new SourceObservation(SeedData.WindSpeedAvg, first, 5.8), result.Observations);
         Assert.Contains(new SourceObservation(SeedData.AirPressure, first, 1014.3), result.Observations);
-        // Holyrood's wave direction is kept exactly as the source gives it (labelled "to"; ADR 0004).
+        // Holyrood's wave direction is kept exactly as the source gives it, never flipped (ADR 0006).
         Assert.Contains(new SourceObservation(SeedData.WaveDirection, first, 351), result.Observations);
         Assert.DoesNotContain(result.Observations, o => o.VariableId == SeedData.SeaSurfaceTemperature);
         Assert.All(result.Observations, o => Assert.Equal(TimeSpan.Zero, o.ObservedAt.Offset));
@@ -131,6 +131,28 @@ public sealed class ErddapSourceTests
         Assert.Empty(result.Observations);
         Assert.Contains("curr_spd_avg", result.Error, StringComparison.Ordinal);
         Assert.Contains("cm s-1", result.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Sea Surface Wave To Direction", "sea_surface_wave_to_direction")]
+    [InlineData("Sea Surface Wave From Direction", "sea_surface_wave_from_direction")]
+    public async Task Wave_direction_labels_never_affect_a_poll(string longName, string standardName)
+    {
+        // SmartAtlantic may correct Holyrood's "to" label at any time (ADR 0006). The adapter requests only the
+        // data, never the info page that holds the labels, and ignores them even if a response carried them.
+        var body = JsonNode.Parse(Fixtures.Read(HolyroodWindow))!;
+        body["table"]!["attributes"] = new JsonObject
+        {
+            ["wave_dir_avg"] = new JsonObject { ["long_name"] = longName, ["standard_name"] = standardName },
+        };
+        var (source, stub) = Create(_ => StubHandler.Json(body.ToJsonString()));
+
+        var result = await source.FetchSinceAsync(SeedStations.ByExternalId("SMA_Holyrood_Buoy2"), Since, Ct);
+
+        Assert.Equal(PollStatuses.Ok, result.Status);
+        Assert.Contains(
+            new SourceObservation(SeedData.WaveDirection, new(2026, 12, 8, 0, 26, 40, TimeSpan.Zero), 351), result.Observations);
+        Assert.StartsWith("/erddap/tabledap/", Assert.Single(stub.PathsAndQueries), StringComparison.Ordinal);
     }
 
     [Fact]

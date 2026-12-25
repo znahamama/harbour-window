@@ -63,7 +63,7 @@ const WIND_DIRECTION = 'wind_direction'
 const WIND_CODES = new Set([WIND_SPEED, WIND_GUST, WIND_DIRECTION])
 const GROUP_ORDER: GroupTitle[] = ['Air', 'Sea', 'Other']
 
-/** "from" or "toward", exactly as the source labels the direction (never flipped). */
+/** "from" or "toward", exactly as the API declares the direction (never flipped). */
 export function directionNote(direction: string | null | undefined): string | undefined {
   if (direction === 'from') return 'from'
   if (direction === 'to') return 'toward'
